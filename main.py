@@ -1,9 +1,12 @@
 import asyncio
 import enum
+import hashlib
 import importlib.util
 import os
 import platform
 import tempfile
+import time
+import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -24,6 +27,10 @@ TOOL_DEFS = {
     "wechat": ("wechat/get-url.py", "WechatPackageSource"),
     "wps": ("wps/get-url.py", "WPSPackageSource"),
 }
+QQ_SIGN_URL = (
+    "https://im.qq.com/http2rpc/gotrpc/noauth/trpc.qqntv2.urlsign.UrlSign/GetSign"
+)
+WPS_SECURITY_KEY = "7f8faaaa468174dc1c9cd62e5f218a5b"
 
 
 def _load_module(module_name: str, path: Path) -> Any:
@@ -437,6 +444,43 @@ def main(page: ft.Page) -> None:
             append_log(session, "Source: system apt repositories")
         await asyncio.sleep(0.35)
 
+    async def resolve_download_url(session: InstallSession, url: str) -> str:
+        source = session.app.get("source")
+
+        if source == "wps" and "wpscdn.cn" in url:
+            parsed = urllib.parse.urlsplit(url)
+            timestamp = int(time.time())
+            token = hashlib.md5(
+                (WPS_SECURITY_KEY + parsed.path + str(timestamp)).encode("utf-8")
+            ).hexdigest()
+            separator = "&" if parsed.query else "?"
+            append_log(session, "WPS 下载地址已签名")
+            return f"{url}{separator}t={timestamp}&k={token}"
+
+        if source != "qq" or "qqdl.gtimg.cn" not in url:
+            return url
+
+        headers = {
+            "content-type": "application/json",
+            "x-oidb": '{"uint32_command":"0x9b8e","uint32_service_type":1}',
+            "Origin": "https://im.qq.com",
+            "Referer": "https://im.qq.com/",
+        }
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(15.0, connect=10.0), headers=headers
+        ) as client:
+            response = await client.post(QQ_SIGN_URL, json={"url": url})
+            response.raise_for_status()
+            payload = response.json()
+
+        if payload.get("retcode") != 0:
+            raise RuntimeError("QQ 下载地址签名失败")
+        signed_url = (payload.get("data") or {}).get("url")
+        if not signed_url:
+            raise RuntimeError("QQ 签名接口未返回下载地址")
+        append_log(session, "QQ 下载地址已签名")
+        return signed_url
+
     async def real_download(session: InstallSession) -> None:
         if session.skip_download:
             append_log(session, "使用系统软件源，无需单独下载 deb")
@@ -445,7 +489,7 @@ def main(page: ft.Page) -> None:
             await asyncio.sleep(0.2)
             return
 
-        url = session.app["download_url"]
+        url = await resolve_download_url(session, session.app["download_url"])
         prefix = f"{session.app['apt_name']}-"
         suffix = f".{session.app.get('format', 'deb')}.part"
         file_descriptor, path = tempfile.mkstemp(prefix=prefix, suffix=suffix)
@@ -533,13 +577,20 @@ def main(page: ft.Page) -> None:
             current_session = None
             page.update()
         except Exception as error:
-            session.error_message = str(error)
+            raw_error = str(error)
+            if "403" in raw_error:
+                friendly_error = "下载被服务器拒绝（HTTP 403），请稍后重试"
+            elif "pkexec" in raw_error:
+                friendly_error = "无法启动 pkexec，请检查 polkit 授权环境"
+            else:
+                friendly_error = raw_error[:160]
+            session.error_message = friendly_error
             cleanup_temp(session)
             installing_names.discard(app_id)
             reset_buttons(session)
-            append_log(session, f"ERROR: {error}")
+            append_log(session, f"ERROR: {raw_error}")
             install_dialog.title.value = f"安装失败 - {name}"
-            stage_hint.value = f"安装失败：{error}"
+            stage_hint.value = "安装失败，请查看阶段详情或“查看详情”日志"
             close_button.visible = True
             render_steps(session)
             page.update()
