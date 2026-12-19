@@ -525,6 +525,12 @@ def main(page: ft.Page) -> None:
         session.progress = 1.0
         append_log(session, f"Download finished: {downloaded} bytes")
 
+        final_path = path[:-5] if path.endswith(".part") else path
+        if final_path != path:
+            os.replace(path, final_path)
+        session.temp_path = final_path
+        append_log(session, f"Prepared package: {final_path}")
+
     async def real_install(session: InstallSession) -> None:
         if session.temp_path:
             command = ["pkexec", "apt-get", "install", "-y", session.temp_path]
