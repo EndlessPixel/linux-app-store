@@ -1,18 +1,26 @@
 import asyncio
 import enum
-import hashlib
-import importlib.util
 import os
-import platform
+import sys
 import tempfile
-import time
-import urllib.parse
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import flet as ft
-import httpx
+
+TOOLS_DIR = Path(__file__).resolve().parent / "app-tools"
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+
+from manager import (  # noqa: E402
+    PACKAGE_ALIASES,
+    download_file,
+    fetch_package,
+    get_local_arch,
+    resolve_download_url,
+    scan_installed_packages,
+)
 
 ACCENT = "#3B6CFF"
 TEXT_PRIMARY = "#1F2937"
@@ -20,60 +28,6 @@ TEXT_SECONDARY = "#6B7280"
 TEXT_MUTED = "#9CA3AF"
 SURFACE = "#FFFFFF"
 BACKGROUND = "#F7F8FC"
-
-TOOL_DIR = Path(__file__).resolve().parent / "app-tools"
-TOOL_DEFS = {
-    "qq": ("qq/get-url.py", "QQPackageSource"),
-    "wechat": ("wechat/get-url.py", "WechatPackageSource"),
-    "wps": ("wps/get-url.py", "WPSPackageSource"),
-}
-QQ_SIGN_URL = (
-    "https://im.qq.com/http2rpc/gotrpc/noauth/trpc.qqntv2.urlsign.UrlSign/GetSign"
-)
-WPS_SECURITY_KEY = "7f8faaaa468174dc1c9cd62e5f218a5b"
-PACKAGE_ALIASES = {
-    "qq": ("qq", "linuxqq"),
-    "wechat": ("wechat",),
-    "wps-office": ("wps-office",),
-    "google-chrome-stable": ("google-chrome-stable", "google-chrome"),
-    "code": ("code",),
-    "netease-cloud-music": ("netease-cloud-music",),
-    "nautilus": ("nautilus",),
-}
-
-
-def _load_module(module_name: str, path: Path) -> Any:
-    spec = importlib.util.spec_from_file_location(module_name, path)
-    if not spec or not spec.loader:
-        raise RuntimeError(f"无法加载模块：{path}")
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-_common_module = _load_module("app_tools_common", TOOL_DIR / "common.py")
-normalize_arch = _common_module.normalize_arch
-
-
-def get_local_arch() -> str:
-    return normalize_arch(platform.machine() or "x64")
-
-
-def pick_package(result: dict[str, Any], arch: str) -> dict[str, str] | None:
-    packages = result.get("packages") or []
-    if not packages:
-        return None
-
-    for package in packages:
-        if package.get("arch") == arch and package.get("format") == "deb":
-            return package
-    for package in packages:
-        if package.get("format") == "deb":
-            return package
-    for package in packages:
-        if package.get("arch") == arch:
-            return package
-    return packages[0]
 
 
 APP_CATALOG = [
@@ -525,43 +479,6 @@ def main(page: ft.Page) -> None:
             append_log(session, "Source: system apt repositories")
         await asyncio.sleep(0.35)
 
-    async def resolve_download_url(session: InstallSession, url: str) -> str:
-        source = session.app.get("source")
-
-        if source == "wps" and "wpscdn.cn" in url:
-            parsed = urllib.parse.urlsplit(url)
-            timestamp = int(time.time())
-            token = hashlib.md5(
-                (WPS_SECURITY_KEY + parsed.path + str(timestamp)).encode("utf-8")
-            ).hexdigest()
-            separator = "&" if parsed.query else "?"
-            append_log(session, "WPS 下载地址已签名")
-            return f"{url}{separator}t={timestamp}&k={token}"
-
-        if source != "qq" or "qqdl.gtimg.cn" not in url:
-            return url
-
-        headers = {
-            "content-type": "application/json",
-            "x-oidb": '{"uint32_command":"0x9b8e","uint32_service_type":1}',
-            "Origin": "https://im.qq.com",
-            "Referer": "https://im.qq.com/",
-        }
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(15.0, connect=10.0), headers=headers
-        ) as client:
-            response = await client.post(QQ_SIGN_URL, json={"url": url})
-            response.raise_for_status()
-            payload = response.json()
-
-        if payload.get("retcode") != 0:
-            raise RuntimeError("QQ 下载地址签名失败")
-        signed_url = (payload.get("data") or {}).get("url")
-        if not signed_url:
-            raise RuntimeError("QQ 签名接口未返回下载地址")
-        append_log(session, "QQ 下载地址已签名")
-        return signed_url
-
     async def real_download(session: InstallSession) -> None:
         if session.skip_download:
             append_log(session, "使用系统软件源，无需单独下载 deb")
@@ -570,7 +487,11 @@ def main(page: ft.Page) -> None:
             await asyncio.sleep(0.2)
             return
 
-        url = await resolve_download_url(session, session.app["download_url"])
+        raw_url = session.app["download_url"]
+        url = await resolve_download_url(session.app.get("source", ""), raw_url)
+        if url != raw_url:
+            append_log(session, "下载地址已签名")
+
         prefix = f"{session.app['apt_name']}-"
         suffix = f".{session.app.get('format', 'deb')}.part"
         file_descriptor, path = tempfile.mkstemp(prefix=prefix, suffix=suffix)
@@ -580,29 +501,20 @@ def main(page: ft.Page) -> None:
         append_log(session, f"Saving temporary package to {path}")
 
         last_percent = -1
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(30.0, connect=10.0),
-            follow_redirects=True,
-            headers={"User-Agent": "linux-app-store/0.1"},
-        ) as client:
-            async with client.stream("GET", url) as response:
-                response.raise_for_status()
-                total = int(response.headers.get("content-length") or 0)
-                downloaded = 0
-                with open(path, "wb") as target:
-                    async for chunk in response.aiter_bytes(64 * 1024):
-                        target.write(chunk)
-                        downloaded += len(chunk)
-                        if total:
-                            session.progress = min(downloaded / total, 1.0)
-                        else:
-                            session.progress = min(0.95, session.progress + 0.02)
-                        percent = int(session.progress * 100)
-                        if percent >= last_percent + 5:
-                            last_percent = percent
-                            append_log(session, f"Downloaded {percent}% ({downloaded} bytes)")
-                        render_steps(session)
 
+        async def on_progress(downloaded: int, total: int) -> None:
+            nonlocal last_percent
+            if total:
+                session.progress = min(downloaded / total, 1.0)
+            else:
+                session.progress = min(0.95, session.progress + 0.02)
+            percent = int(session.progress * 100)
+            if percent >= last_percent + 5:
+                last_percent = percent
+                append_log(session, f"Downloaded {percent}% ({downloaded} bytes)")
+            render_steps(session)
+
+        downloaded = await download_file(url, path, on_progress)
         session.progress = 1.0
         append_log(session, f"Download finished: {downloaded} bytes")
 
@@ -707,39 +619,14 @@ def main(page: ft.Page) -> None:
         session.task = asyncio.create_task(run_install(session))
 
     async def refresh_installed_state() -> None:
-        try:
-            process = await asyncio.create_subprocess_exec(
-                "dpkg-query",
-                "-W",
-                r"-f=${Package}\t${Status}\t${Version}\n",
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.DEVNULL,
-            )
-            stdout, _ = await process.communicate()
-        except FileNotFoundError:
-            return
-
-        if process.returncode != 0:
-            return
-
-        system_packages: dict[str, str] = {}
-        for line in stdout.decode("utf-8", errors="replace").splitlines():
-            parts = line.split("\t")
-            if len(parts) != 3:
-                continue
-            package, status, version = parts
-            if status == "install ok installed":
-                system_packages[package] = version
-
+        system_packages = await scan_installed_packages(PACKAGE_ALIASES)
         installed_names.clear()
         installed_versions.clear()
         for app in app_items:
-            aliases = PACKAGE_ALIASES.get(app["apt_name"], (app["apt_name"],))
-            for package_name in aliases:
-                if package_name in system_packages:
-                    installed_names.add(app["id"])
-                    installed_versions[app["id"]] = system_packages[package_name]
-                    break
+            version = system_packages.get(app["apt_name"])
+            if version:
+                installed_names.add(app["id"])
+                installed_versions[app["id"]] = version
 
         render_apps(search_field.value)
         if current_detail_app is not None:
@@ -753,34 +640,14 @@ def main(page: ft.Page) -> None:
             if not tool_id:
                 continue
 
-            relative_path, class_name = TOOL_DEFS[tool_id]
-            try:
-                module = await asyncio.to_thread(
-                    _load_module,
-                    f"app_tool_{tool_id}",
-                    TOOL_DIR / relative_path,
-                )
-                source = getattr(module, class_name)()
-                result = await asyncio.to_thread(source.get_result, local_arch, "deb")
-            except Exception as error:
-                app.update(
-                    {
-                        "loading": False,
-                        "available": False,
-                        "version": "—",
-                        "source_message": str(error),
-                    }
-                )
-                continue
-
-            package = pick_package(result, local_arch)
+            package, message = await fetch_package(tool_id, local_arch, "deb")
             if not package:
                 app.update(
                     {
                         "loading": False,
                         "available": False,
                         "version": "—",
-                        "source_message": result.get("message") or "暂无可用安装包",
+                        "source_message": message or "暂无可用安装包",
                     }
                 )
                 continue
