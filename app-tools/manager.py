@@ -1,13 +1,10 @@
 import asyncio
-import hashlib
 import importlib.util
 import json
 import platform
 import sys
-import time
-import urllib.parse
 from pathlib import Path
-from typing import Any, Awaitable, Callable, Mapping
+from typing import Any, Awaitable, Callable, Iterable
 
 import httpx
 
@@ -21,17 +18,6 @@ TOOL_DEFS = {
     "qq": ("qq/get-url.py", "QQPackageSource"),
     "wechat": ("wechat/get-url.py", "WechatPackageSource"),
     "wps": ("wps/get-url.py", "WPSPackageSource"),
-}
-
-QQ_SIGN_URL = (
-    "https://im.qq.com/http2rpc/gotrpc/noauth/trpc.qqntv2.urlsign.UrlSign/GetSign"
-)
-WPS_SECURITY_KEY = "7f8faaaa468174dc1c9cd62e5f218a5b"
-
-PACKAGE_ALIASES: dict[str, tuple[str, ...]] = {
-    "qq": ("qq", "linuxqq"),
-    "wechat": ("wechat",),
-    "wps-office": ("wps-office",),
 }
 
 CATALOG_PATH = TOOL_DIR / "apps.json"
@@ -121,38 +107,16 @@ async def fetch_package(
     return package, ""
 
 
-async def resolve_download_url(source: str, url: str) -> str:
-    if source == "wps" and "wpscdn.cn" in url:
-        parsed = urllib.parse.urlsplit(url)
-        timestamp = int(time.time())
-        token = hashlib.md5(
-            (WPS_SECURITY_KEY + parsed.path + str(timestamp)).encode("utf-8")
-        ).hexdigest()
-        separator = "&" if parsed.query else "?"
-        return f"{url}{separator}t={timestamp}&k={token}"
+async def resolve_download_url(tool_id: str, url: str) -> str:
+    source = await asyncio.to_thread(_load_source, tool_id)
+    resolver = getattr(source, "resolve_download_url", None)
+    if resolver is None:
+        return url
 
-    if source == "qq" and "qqdl.gtimg.cn" in url:
-        headers = {
-            "content-type": "application/json",
-            "x-oidb": '{"uint32_command":"0x9b8e","uint32_service_type":1}',
-            "Origin": "https://im.qq.com",
-            "Referer": "https://im.qq.com/",
-        }
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(15.0, connect=10.0), headers=headers
-        ) as client:
-            response = await client.post(QQ_SIGN_URL, json={"url": url})
-            response.raise_for_status()
-            payload = response.json()
-
-        if payload.get("retcode") != 0:
-            raise RuntimeError("QQ 下载地址签名失败")
-        signed_url = (payload.get("data") or {}).get("url")
-        if not signed_url:
-            raise RuntimeError("QQ 签名接口未返回下载地址")
-        return signed_url
-
-    return url
+    resolved = resolver(url)
+    if asyncio.iscoroutine(resolved):
+        resolved = await resolved
+    return resolved
 
 
 async def download_file(
@@ -178,9 +142,15 @@ async def download_file(
     return downloaded
 
 
-async def scan_installed_packages(
-    aliases: Mapping[str, tuple[str, ...]],
-) -> dict[str, str]:
+async def scan_installed_packages(tool_ids: Iterable[str]) -> dict[str, str]:
+    aliases: dict[str, tuple[str, ...]] = {}
+    for tool_id in tool_ids:
+        try:
+            source = await asyncio.to_thread(_load_source, tool_id)
+        except Exception:
+            continue
+        aliases[tool_id] = tuple(getattr(source, "PACKAGE_NAMES", ()))
+
     try:
         process = await asyncio.create_subprocess_exec(
             "dpkg-query",
@@ -206,9 +176,9 @@ async def scan_installed_packages(
             system_packages[package] = version
 
     result: dict[str, str] = {}
-    for key, package_names in aliases.items():
+    for tool_id, package_names in aliases.items():
         for package_name in package_names:
             if package_name in system_packages:
-                result[key] = system_packages[package_name]
+                result[tool_id] = system_packages[package_name]
                 break
     return result

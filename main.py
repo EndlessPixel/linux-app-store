@@ -14,7 +14,6 @@ if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
 from manager import (  # noqa: E402
-    PACKAGE_ALIASES,
     download_file,
     fetch_package,
     get_local_arch,
@@ -506,11 +505,12 @@ def main(page: ft.Page) -> None:
         session.task = asyncio.create_task(run_install(session))
 
     async def refresh_installed_state() -> None:
-        system_packages = await scan_installed_packages(PACKAGE_ALIASES)
+        tool_ids = [app["source"] for app in app_items if app.get("source")]
+        system_packages = await scan_installed_packages(tool_ids)
         installed_names.clear()
         installed_versions.clear()
         for app in app_items:
-            version = system_packages.get(app["apt_name"])
+            version = system_packages.get(app.get("source"))
             if version:
                 installed_names.add(app["id"])
                 installed_versions[app["id"]] = version

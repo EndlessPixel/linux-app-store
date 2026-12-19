@@ -2,8 +2,11 @@
 # 页面地址 https://www.wps.cn/product/wpslinux
 
 import argparse
+import hashlib
 import re
 import sys
+import time
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -22,14 +25,26 @@ from common import (  # noqa: E402
 )
 
 PAGE_URL = "https://www.wps.cn/product/wpslinux"
+SECURITY_KEY = "7f8faaaa468174dc1c9cd62e5f218a5b"
 APP_ID = "wps"
 APP_NAME = "WPS Office"
 
 
 class WPSPackageSource:
+    PACKAGE_NAMES = ("wps-office",)
+
     def __init__(self, url: str = PAGE_URL, timeout: float = 15.0) -> None:
         self.url = url
         self.timeout = timeout
+
+    async def resolve_download_url(self, url: str) -> str:
+        parsed = urllib.parse.urlsplit(url)
+        timestamp = int(time.time())
+        token = hashlib.md5(
+            (SECURITY_KEY + parsed.path + str(timestamp)).encode("utf-8")
+        ).hexdigest()
+        separator = "&" if parsed.query else "?"
+        return f"{url}{separator}t={timestamp}&k={token}"
 
     def fetch_html(self) -> str:
         request = urllib.request.Request(

@@ -41,6 +41,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+import httpx
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from common import (  # noqa: E402
@@ -53,14 +55,40 @@ from common import (  # noqa: E402
 )
 
 CONFIG_URL = "https://qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/pcConfig.json"
+SIGN_URL = (
+    "https://im.qq.com/http2rpc/gotrpc/noauth/trpc.qqntv2.urlsign.UrlSign/GetSign"
+)
 APP_ID = "qq"
 APP_NAME = "QQ"
 
 
 class QQPackageSource:
+    PACKAGE_NAMES = ("qq", "linuxqq")
+
     def __init__(self, url: str = CONFIG_URL, timeout: float = 15.0) -> None:
         self.url = url
         self.timeout = timeout
+
+    async def resolve_download_url(self, url: str) -> str:
+        headers = {
+            "content-type": "application/json",
+            "x-oidb": '{"uint32_command":"0x9b8e","uint32_service_type":1}',
+            "Origin": "https://im.qq.com",
+            "Referer": "https://im.qq.com/",
+        }
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(15.0, connect=10.0), headers=headers
+        ) as client:
+            response = await client.post(SIGN_URL, json={"url": url})
+            response.raise_for_status()
+            payload = response.json()
+
+        if payload.get("retcode") != 0:
+            raise RuntimeError("QQ 下载地址签名失败")
+        signed_url = (payload.get("data") or {}).get("url")
+        if not signed_url:
+            raise RuntimeError("QQ 签名接口未返回下载地址")
+        return signed_url
 
     def fetch_config(self) -> dict[str, Any]:
         request = urllib.request.Request(

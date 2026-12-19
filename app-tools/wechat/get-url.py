@@ -23,9 +23,14 @@ URL_PATTERN = re.compile(r'https://[^"\']*WeChatLinux[^"\']*\.(?:deb|rpm|AppImag
 
 
 class WechatPackageSource:
+    PACKAGE_NAMES = ("wechat",)
+
     def __init__(self, url: str = PAGE_URL, timeout: float = 15.0) -> None:
         self.url = url
         self.timeout = timeout
+
+    async def resolve_download_url(self, url: str) -> str:
+        return url
 
     def fetch_html(self) -> str:
         request = urllib.request.Request(
