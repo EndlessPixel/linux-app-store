@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import importlib.util
+import json
 import platform
 import sys
 import time
@@ -31,15 +32,44 @@ PACKAGE_ALIASES: dict[str, tuple[str, ...]] = {
     "qq": ("qq", "linuxqq"),
     "wechat": ("wechat",),
     "wps-office": ("wps-office",),
-    "google-chrome-stable": ("google-chrome-stable", "google-chrome"),
-    "code": ("code",),
-    "netease-cloud-music": ("netease-cloud-music",),
-    "nautilus": ("nautilus",),
 }
+
+CATALOG_PATH = TOOL_DIR / "apps.json"
 
 
 def get_local_arch() -> str:
     return normalize_arch(platform.machine() or "x64")
+
+
+def load_app_catalog() -> list[dict[str, Any]]:
+    with CATALOG_PATH.open("r", encoding="utf-8") as catalog_file:
+        raw_apps = json.load(catalog_file)
+
+    apps: list[dict[str, Any]] = []
+    for item in raw_apps:
+        if not item.get("source"):
+            continue
+        apps.append(
+            {
+                "id": item["id"],
+                "name": item["name"],
+                "description": item["description"],
+                "category": item["category"],
+                "size": item.get("size", "—"),
+                "apt_name": item["apt_name"],
+                "source": item["source"],
+                "icon": item.get("icon", "APPS"),
+                "color": item.get("color", "#3B82F6"),
+                "version": "…",
+                "available": False,
+                "loading": True,
+                "arch": "x64",
+                "format": "deb",
+                "download_url": "",
+                "source_message": "正在获取最新版…",
+            }
+        )
+    return apps
 
 
 def _load_module(module_name: str, path: Path) -> Any:

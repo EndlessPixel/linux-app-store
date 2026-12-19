@@ -1,0 +1,35 @@
+[
+  {
+    "id": "qq",
+    "name": "QQ",
+    "description": "与好友随时聊天、分享文件",
+    "category": "社交通讯",
+    "size": "89 MB",
+    "apt_name": "qq",
+    "source": "qq",
+    "icon": "CHAT",
+    "color": "#3B82F6"
+  },
+  {
+    "id": "wechat",
+    "name": "微信",
+    "description": "连接生活与工作的沟通工具",
+    "category": "社交通讯",
+    "size": "—",
+    "apt_name": "wechat",
+    "source": "wechat",
+    "icon": "CHAT",
+    "color": "#22C55E"
+  },
+  {
+    "id": "wps",
+    "name": "WPS Office",
+    "description": "文档、表格与演示的办公套件",
+    "category": "办公协作",
+    "size": "—",
+    "apt_name": "wps-office",
+    "source": "wps",
+    "icon": "DESCRIPTION",
+    "color": "#1D6FE0"
+  }
+]
