@@ -8,6 +8,8 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+from bs4 import BeautifulSoup
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from common import (  # noqa: E402
@@ -38,35 +40,41 @@ class WPSPackageSource:
             return response.read().decode("utf-8", errors="replace")
 
     def list_packages(self) -> list[dict[str, str]]:
-        html = self.fetch_html()
-        block = re.search(r'<ul class="version_ul[^"]*".*?</ul>', html, re.S)
-        if not block:
+        soup = BeautifulSoup(self.fetch_html(), "html.parser")
+        version_list = soup.select_one("ul.version_ul")
+        if not version_list:
             raise RuntimeError("页面中未找到 ul.version_ul 版本列表")
 
         packages: list[dict[str, str]] = []
-        for item in re.findall(r"<li>.*?</li>", block.group(0), re.S):
-            format_match = re.search(r'<span class="version_class">([^<]+)</span>', item)
-            title_match = re.search(r'<h3 class="version_title">([^<]+)</h3>', item)
-            code_match = re.search(r'<p class="version_code">([^<]+)</p>', item)
-            url_match = re.search(r"downLoad\(\s*['\"](https?://[^'\"]+)", item)
-            if not (format_match and title_match and url_match):
+        for item in version_list.find_all("li", recursive=False):
+            title_node = item.select_one(".version_title")
+            code_node = item.select_one(".version_code")
+            if not title_node:
                 continue
 
-            title = title_match.group(1).strip()
-            package_format = format_match.group(1).strip().lower()
-            version_text = code_match.group(1).strip() if code_match else ""
-            version_match = re.search(r"版本([0-9][0-9A-Za-z.+-]*)", version_text)
-            date_match = re.search(r"(\d{4}[.-]\d{1,2}[.-]\d{1,2})", version_text)
+            title = title_node.get_text(" ", strip=True)
+            package_format = self._parse_format(title)
+            if not package_format:
+                continue
 
+            url = self._extract_url(item, package_format)
+            if not url:
+                continue
+
+            arch = self._arch_from_url(url)
+            if not arch:
+                continue
+
+            code_text = code_node.get_text(" ", strip=True) if code_node else ""
             packages.append(
                 make_package(
                     APP_ID,
                     APP_NAME,
-                    version_match.group(1) if version_match else "",
-                    date_match.group(1) if date_match else "",
-                    self._parse_arch(title),
+                    self._parse_version(code_text),
+                    self._parse_release_date(code_text),
+                    arch,
                     package_format,
-                    url_match.group(1),
+                    url,
                 )
             )
 
@@ -75,8 +83,45 @@ class WPSPackageSource:
         return packages
 
     @staticmethod
-    def _parse_arch(title: str) -> str:
-        return normalize_arch(title)
+    def _parse_format(title: str) -> str:
+        match = re.search(r"(deb|rpm|appimage)", title, re.I)
+        return match.group(1).lower() if match else ""
+
+    @staticmethod
+    def _extract_url(item: Any, package_format: str) -> str:
+        anchors = item.find_all("a")
+
+        for anchor in anchors:
+            href = anchor.get("href", "").strip()
+            if href.startswith(("http://", "https://")) and f".{package_format}" in href.lower():
+                return href
+
+        pattern = re.compile(r"downLoad\(\s*['\"](https?://[^'\"]+)", re.I)
+        for anchor in anchors:
+            match = pattern.search(anchor.get("onclick", ""))
+            if match:
+                return match.group(1)
+
+        return ""
+
+    @staticmethod
+    def _arch_from_url(url: str) -> str:
+        filename = url.rsplit("/", 1)[-1].lower()
+        match = re.search(
+            r"(?:^|[._-])(amd64|x86_64|x64|arm64|aarch64|i386|i486|i586|i686|x86|loongarch64|mips64el)(?:[._-]|$)",
+            filename,
+        )
+        return normalize_arch(match.group(1)) if match else ""
+
+    @staticmethod
+    def _parse_version(text: str) -> str:
+        match = re.search(r"版本\s*([0-9][0-9A-Za-z.+-]*)", text)
+        return match.group(1) if match else ""
+
+    @staticmethod
+    def _parse_release_date(text: str) -> str:
+        match = re.search(r"(\d{4}[.-]\d{1,2}[.-]\d{1,2})", text)
+        return match.group(1) if match else ""
 
     def get_package(self, arch: str = "x64", package_format: str = "deb") -> dict[str, str]:
         matched = filter_packages(self.list_packages(), arch, package_format)

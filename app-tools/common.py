@@ -11,6 +11,7 @@ STATUS_ERROR = "error"
 ARCH_ALIASES = {
     "x64": "x64",
     "x86-64": "x64",
+    "x86_64": "x64",
     "amd64": "x64",
     "amd-64": "x64",
     "64bit": "x64",
