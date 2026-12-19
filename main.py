@@ -15,6 +15,8 @@ APPS = [
         "description": "与好友随时聊天、分享文件",
         "category": "社交通讯",
         "size": "89 MB",
+        "version": "9.9.8",
+        "apt_name": "qq",
         "icon": ft.Icons.CHAT,
         "color": "#3B82F6",
     },
@@ -23,6 +25,8 @@ APPS = [
         "description": "连接生活与工作的沟通工具",
         "category": "社交通讯",
         "size": "126 MB",
+        "version": "8.0.44",
+        "apt_name": "wechat",
         "icon": ft.Icons.CHAT,
         "color": "#22C55E",
     },
@@ -31,6 +35,8 @@ APPS = [
         "description": "快速、安全的网页浏览器",
         "category": "网络浏览",
         "size": "112 MB",
+        "version": "126.0.6478",
+        "apt_name": "google-chrome-stable",
         "icon": ft.Icons.LANGUAGE,
         "color": "#F59E0B",
     },
@@ -39,6 +45,8 @@ APPS = [
         "description": "轻量而强大的代码编辑器",
         "category": "开发工具",
         "size": "95 MB",
+        "version": "1.91.1",
+        "apt_name": "code",
         "icon": ft.Icons.CODE,
         "color": "#6366F1",
     },
@@ -47,6 +55,8 @@ APPS = [
         "description": "发现好音乐，收听电台与播客",
         "category": "影音娱乐",
         "size": "78 MB",
+        "version": "3.1.12",
+        "apt_name": "netease-cloud-music",
         "icon": ft.Icons.PLAY_ARROW,
         "color": "#EF4444",
     },
@@ -55,6 +65,8 @@ APPS = [
         "description": "整理、浏览和快速查找本地文件",
         "category": "实用工具",
         "size": "24 MB",
+        "version": "1.48.0",
+        "apt_name": "nautilus",
         "icon": ft.Icons.FOLDER,
         "color": "#0EA5E9",
     },
@@ -88,12 +100,10 @@ def main(page: ft.Page) -> None:
         text_size=15,
     )
 
-    result_count = ft.Text("6 个应用", size=12, color=TEXT_MUTED)
-
     apps_view = ft.ListView(
         expand=True,
-        spacing=14,
-        padding=ft.Padding(0, 0, 4, 0),
+        spacing=0,
+        padding=ft.Padding(0, 0, 0, 0),
         scroll=ft.ScrollMode.AUTO,
     )
 
@@ -105,6 +115,20 @@ def main(page: ft.Page) -> None:
         bgcolor="#E8ECF5",
     )
     progress_text = ft.Text("准备安装…", size=13, color=TEXT_SECONDARY)
+    log_text = ft.Text(
+        value="",
+        font_family="monospace",
+        size=11,
+        color="#4B5563",
+    )
+    log_panel = ft.Container(
+        content=log_text,
+        width=360,
+        height=118,
+        bgcolor="#F7F8FC",
+        border_radius=12,
+        padding=ft.Padding(12, 10, 12, 10),
+    )
     install_dialog = ft.AlertDialog(
         modal=True,
         open=False,
@@ -113,8 +137,9 @@ def main(page: ft.Page) -> None:
             controls=[
                 progress_text,
                 progress_bar,
+                log_panel,
             ],
-            spacing=14,
+            spacing=12,
             tight=True,
         ),
     )
@@ -124,29 +149,56 @@ def main(page: ft.Page) -> None:
         if name in installing_names or name in installed_names:
             return
 
+        apt_name = app["apt_name"]
+        version = app["version"]
+        size = app["size"]
+        log_lines = [f"$ sudo apt-get install -y {apt_name}"]
+        stages = [
+            "Reading package lists... Done",
+            "Building dependency tree... Done",
+            "Reading state information... Done",
+            f"The following NEW package will be installed: {apt_name}",
+            f"Need to get {size} of archives.",
+            f"After this operation, {size} of disk space will be used.",
+            f"Get:1 http://archive.ubuntu.com/ubuntu noble/main amd64 {apt_name} {version} [{size}]",
+            f"Fetched {size} in 2s",
+            f"Selecting previously unselected package {apt_name}.",
+            "(Reading database ... 123456 files and directories currently installed.)",
+            f"Preparing to unpack .../archives/{apt_name}.deb ...",
+            f"Unpacking {apt_name} ({version}) ...",
+            f"Setting up {apt_name} ({version}) ...",
+            "Processing triggers for desktop-database ...",
+        ]
+        total_steps = len(stages) + 1
+
         installing_names.add(name)
         button.disabled = True
-        button.content = "安装中"
+        button.content = ft.Text("安装中", size=13, color=ACCENT)
         button.bgcolor = "#EEF2FF"
         button.color = ACCENT
         install_dialog.title.value = f"正在安装 {name}"
         progress_text.value = "准备安装…"
         progress_bar.value = 0
+        log_text.value = "\n".join(log_lines)
         install_dialog.open = True
         page.update()
 
-        total_steps = 25
         for step in range(1, total_steps + 1):
             value = step / total_steps
             progress_bar.value = value
             progress_text.value = f"正在安装 {name} · {int(value * 100)}%"
+            if step <= len(stages):
+                log_lines.append(stages[step - 1])
+            else:
+                log_lines.append(f"Done: {apt_name} installed successfully.")
+            log_text.value = "\n".join(log_lines[-6:])
             page.update()
-            await asyncio.sleep(0.1)
+            await asyncio.sleep(0.15)
 
         install_dialog.open = False
         installed_names.add(name)
         installing_names.discard(name)
-        button.content = "已安装"
+        button.content = ft.Text("已安装", size=13, color="#16803C")
         button.bgcolor = "#E7F7ED"
         button.color = "#16803C"
         page.update()
@@ -156,10 +208,14 @@ def main(page: ft.Page) -> None:
         installed = name in installed_names
 
         button = ft.Button(
-            content="已安装" if installed else "安装",
+            content=(
+                ft.Text("已安装", size=13, color="#16803C")
+                if installed
+                else ft.Text("安装", size=13, color=SURFACE)
+            ),
             bgcolor="#E7F7ED" if installed else ACCENT,
             color="#16803C" if installed else SURFACE,
-            width=92,
+            width=108,
             height=38,
             elevation=0,
             disabled=installed,
@@ -173,16 +229,36 @@ def main(page: ft.Page) -> None:
 
         icon_box = ft.Container(
             content=ft.Icon(app["icon"], color=SURFACE, size=22),
-            width=48,
-            height=48,
-            border_radius=14,
+            width=46,
+            height=46,
+            border_radius=13,
             bgcolor=app["color"],
             alignment=ft.Alignment(0, 0),
         )
 
-        info = ft.Column(
+        version_badge = ft.Container(
+            content=ft.Text(
+                f'v{app["version"]}',
+                size=11,
+                color=ACCENT,
+                weight=ft.FontWeight.W_600,
+            ),
+            bgcolor="#EEF2FF",
+            border_radius=8,
+            padding=ft.Padding(8, 3, 8, 3),
+        )
+        title_row = ft.Row(
             controls=[
                 ft.Text(name, size=16, weight=ft.FontWeight.W_600, color=TEXT_PRIMARY),
+                version_badge,
+            ],
+            spacing=10,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        )
+
+        info = ft.Column(
+            controls=[
+                title_row,
                 ft.Text(app["description"], size=13, color=TEXT_SECONDARY),
                 ft.Text(
                     f'{app["category"]}  ·  {app["size"]}',
@@ -201,17 +277,11 @@ def main(page: ft.Page) -> None:
                     info,
                     button,
                 ],
-                spacing=18,
+                spacing=16,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
-            padding=ft.Padding(20, 18, 20, 18),
-            border_radius=18,
+            padding=ft.Padding(18, 14, 18, 14),
             bgcolor=SURFACE,
-            shadow=ft.BoxShadow(
-                color="#12000000",
-                blur_radius=18,
-                offset=ft.Offset(0, 4),
-            ),
         )
 
     def render_apps(query: str = "") -> None:
@@ -225,11 +295,15 @@ def main(page: ft.Page) -> None:
             or keyword in app["category"].casefold()
         ]
 
-        result_count.value = f"{len(matched)} 个应用"
         apps_view.controls.clear()
 
         if matched:
-            apps_view.controls.extend(build_card(app) for app in matched)
+            for index, app in enumerate(matched):
+                if index:
+                    apps_view.controls.append(
+                        ft.Container(height=1, bgcolor="#EDF0F4")
+                    )
+                apps_view.controls.append(build_card(app))
         else:
             apps_view.controls.append(
                 ft.Container(
@@ -264,22 +338,21 @@ def main(page: ft.Page) -> None:
                 ft.Container(
                     content=ft.Column(
                         controls=[
-                            ft.Row(
-                                controls=[
-                                    ft.Text(
-                                        "发现应用",
-                                        size=20,
-                                        weight=ft.FontWeight.W_600,
-                                        color=TEXT_PRIMARY,
-                                    ),
-                                    result_count,
-                                ],
-                                alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                            ft.Text(
+                                "发现应用",
+                                size=20,
+                                weight=ft.FontWeight.W_600,
+                                color=TEXT_PRIMARY,
                             ),
-                            apps_view,
+                            ft.Container(
+                                content=apps_view,
+                                bgcolor=SURFACE,
+                                border_radius=18,
+                                clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                                expand=True,
+                            ),
                         ],
-                        spacing=16,
+                        spacing=14,
                         expand=True,
                     ),
                     padding=ft.Padding(28, 8, 28, 24),
