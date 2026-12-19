@@ -31,6 +31,15 @@ QQ_SIGN_URL = (
     "https://im.qq.com/http2rpc/gotrpc/noauth/trpc.qqntv2.urlsign.UrlSign/GetSign"
 )
 WPS_SECURITY_KEY = "7f8faaaa468174dc1c9cd62e5f218a5b"
+PACKAGE_ALIASES = {
+    "qq": ("qq", "linuxqq"),
+    "wechat": ("wechat",),
+    "wps-office": ("wps-office",),
+    "google-chrome-stable": ("google-chrome-stable", "google-chrome"),
+    "code": ("code",),
+    "netease-cloud-music": ("netease-cloud-music",),
+    "nautilus": ("nautilus",),
+}
 
 
 def _load_module(module_name: str, path: Path) -> Any:
@@ -122,7 +131,78 @@ APP_CATALOG = [
         "download_url": "",
         "source_message": "正在获取最新版…",
     },
-
+    {
+        "id": "chrome",
+        "name": "Chrome",
+        "description": "快速、安全的网页浏览器",
+        "category": "网络浏览",
+        "size": "112 MB",
+        "version": "126.0.6478",
+        "apt_name": "google-chrome-stable",
+        "icon": ft.Icons.LANGUAGE,
+        "color": "#F59E0B",
+        "source": None,
+        "available": True,
+        "loading": False,
+        "arch": "x64",
+        "format": "deb",
+        "download_url": "",
+        "source_message": "",
+    },
+    {
+        "id": "vscode",
+        "name": "Visual Studio Code",
+        "description": "轻量而强大的代码编辑器",
+        "category": "开发工具",
+        "size": "95 MB",
+        "version": "1.91.1",
+        "apt_name": "code",
+        "icon": ft.Icons.CODE,
+        "color": "#6366F1",
+        "source": None,
+        "available": True,
+        "loading": False,
+        "arch": "x64",
+        "format": "deb",
+        "download_url": "",
+        "source_message": "",
+    },
+    {
+        "id": "netease-music",
+        "name": "网易云音乐",
+        "description": "发现好音乐，收听电台与播客",
+        "category": "影音娱乐",
+        "size": "78 MB",
+        "version": "3.1.12",
+        "apt_name": "netease-cloud-music",
+        "icon": ft.Icons.PLAY_ARROW,
+        "color": "#EF4444",
+        "source": None,
+        "available": True,
+        "loading": False,
+        "arch": "x64",
+        "format": "deb",
+        "download_url": "",
+        "source_message": "",
+    },
+    {
+        "id": "file-manager",
+        "name": "文件管理器",
+        "description": "整理、浏览和快速查找本地文件",
+        "category": "实用工具",
+        "size": "24 MB",
+        "version": "1.48.0",
+        "apt_name": "nautilus",
+        "icon": ft.Icons.FOLDER,
+        "color": "#0EA5E9",
+        "source": None,
+        "available": True,
+        "loading": False,
+        "arch": "x64",
+        "format": "deb",
+        "download_url": "",
+        "source_message": "",
+    },
 ]
 
 
@@ -168,6 +248,7 @@ def main(page: ft.Page) -> None:
     page.theme_mode = ft.ThemeMode.LIGHT
 
     installed_names: set[str] = set()
+    installed_versions: dict[str, str] = {}
     installing_names: set[str] = set()
     install_buttons: dict[str, list[ft.Button]] = {}
     app_items: list[dict[str, Any]] = [dict(app) for app in APP_CATALOG]
@@ -571,8 +652,8 @@ def main(page: ft.Page) -> None:
             await real_install(session)
 
             cleanup_temp(session)
-            installed_names.add(app_id)
             installing_names.discard(app_id)
+            await refresh_installed_state()
             set_install_buttons(app_id, "已安装", "#E7F7ED", "#16803C", True)
             set_phase(session, Phase.COMPLETE, "安装完成，可以关闭窗口。")
         except asyncio.CancelledError:
@@ -624,6 +705,46 @@ def main(page: ft.Page) -> None:
         install_dialog.open = True
         set_phase(session, Phase.RESOLVING, "正在解析软件源与版本信息…")
         session.task = asyncio.create_task(run_install(session))
+
+    async def refresh_installed_state() -> None:
+        try:
+            process = await asyncio.create_subprocess_exec(
+                "dpkg-query",
+                "-W",
+                r"-f=${Package}\t${Status}\t${Version}\n",
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            stdout, _ = await process.communicate()
+        except FileNotFoundError:
+            return
+
+        if process.returncode != 0:
+            return
+
+        system_packages: dict[str, str] = {}
+        for line in stdout.decode("utf-8", errors="replace").splitlines():
+            parts = line.split("\t")
+            if len(parts) != 3:
+                continue
+            package, status, version = parts
+            if status == "install ok installed":
+                system_packages[package] = version
+
+        installed_names.clear()
+        installed_versions.clear()
+        for app in app_items:
+            aliases = PACKAGE_ALIASES.get(app["apt_name"], (app["apt_name"],))
+            for package_name in aliases:
+                if package_name in system_packages:
+                    installed_names.add(app["id"])
+                    installed_versions[app["id"]] = system_packages[package_name]
+                    break
+
+        render_apps(search_field.value)
+        if current_detail_app is not None:
+            detail_panel.content = build_detail(current_detail_app)
+        page.update()
 
     async def load_sources() -> None:
         local_arch = get_local_arch()
@@ -730,7 +851,7 @@ def main(page: ft.Page) -> None:
             if loading
             else app.get("source_message") or "暂无可用安装包"
             if not available
-            else "已安装"
+            else f"已安装 {installed_versions.get(app_id, '')}".strip()
             if installed
             else "可安装"
         )
@@ -792,6 +913,7 @@ def main(page: ft.Page) -> None:
                             info_row("说明", app["description"]),
                             info_row("分类", app["category"]),
                             info_row("版本", raw_version or "—"),
+                            info_row("系统版本", installed_versions.get(app_id, "未安装")),
                             info_row("架构", app.get("arch", "x64")),
                             info_row("格式", app.get("format", "deb")),
                             info_row("大小", app.get("size", "—")),
@@ -1041,6 +1163,7 @@ def main(page: ft.Page) -> None:
     )
     page.overlay.append(install_dialog)
     render_apps()
+    page.run_task(refresh_installed_state)
     page.run_task(load_sources)
 
 
