@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import flet as ft
+import httpx
 
 ACCENT = "#3B6CFF"
 TEXT_PRIMARY = "#1F2937"
@@ -114,78 +115,7 @@ APP_CATALOG = [
         "download_url": "",
         "source_message": "正在获取最新版…",
     },
-    {
-        "id": "chrome",
-        "name": "Chrome",
-        "description": "快速、安全的网页浏览器",
-        "category": "网络浏览",
-        "size": "112 MB",
-        "version": "126.0.6478",
-        "apt_name": "google-chrome-stable",
-        "icon": ft.Icons.LANGUAGE,
-        "color": "#F59E0B",
-        "source": None,
-        "available": True,
-        "loading": False,
-        "arch": "x64",
-        "format": "deb",
-        "download_url": "",
-        "source_message": "",
-    },
-    {
-        "id": "vscode",
-        "name": "Visual Studio Code",
-        "description": "轻量而强大的代码编辑器",
-        "category": "开发工具",
-        "size": "95 MB",
-        "version": "1.91.1",
-        "apt_name": "code",
-        "icon": ft.Icons.CODE,
-        "color": "#6366F1",
-        "source": None,
-        "available": True,
-        "loading": False,
-        "arch": "x64",
-        "format": "deb",
-        "download_url": "",
-        "source_message": "",
-    },
-    {
-        "id": "netease-music",
-        "name": "网易云音乐",
-        "description": "发现好音乐，收听电台与播客",
-        "category": "影音娱乐",
-        "size": "78 MB",
-        "version": "3.1.12",
-        "apt_name": "netease-cloud-music",
-        "icon": ft.Icons.PLAY_ARROW,
-        "color": "#EF4444",
-        "source": None,
-        "available": True,
-        "loading": False,
-        "arch": "x64",
-        "format": "deb",
-        "download_url": "",
-        "source_message": "",
-    },
-    {
-        "id": "file-manager",
-        "name": "文件管理器",
-        "description": "整理、浏览和快速查找本地文件",
-        "category": "实用工具",
-        "size": "24 MB",
-        "version": "1.48.0",
-        "apt_name": "nautilus",
-        "icon": ft.Icons.FOLDER,
-        "color": "#0EA5E9",
-        "source": None,
-        "available": True,
-        "loading": False,
-        "arch": "x64",
-        "format": "deb",
-        "download_url": "",
-        "source_message": "",
-    },
+
 ]
 
 
@@ -215,6 +145,9 @@ class InstallSession:
     temp_path: str | None = None
     log_lines: list[str] = field(default_factory=list)
     progress: float = 0.0
+    skip_download: bool = False
+    error_message: str = ""
+    buttons: list[ft.Button] = field(default_factory=list)
 
 
 def main(page: ft.Page) -> None:
@@ -229,6 +162,7 @@ def main(page: ft.Page) -> None:
 
     installed_names: set[str] = set()
     installing_names: set[str] = set()
+    install_buttons: dict[str, list[ft.Button]] = {}
     app_items: list[dict[str, Any]] = [dict(app) for app in APP_CATALOG]
 
     search_field = ft.TextField(
@@ -251,6 +185,9 @@ def main(page: ft.Page) -> None:
         padding=ft.Padding(0, 0, 0, 0),
         scroll=ft.ScrollMode.AUTO,
     )
+    list_panel = ft.Container(expand=True)
+    detail_panel = ft.Container(expand=True, visible=False, bgcolor=BACKGROUND)
+    current_detail_app: dict[str, Any] | None = None
 
     current_session: InstallSession | None = None
 
@@ -317,11 +254,26 @@ def main(page: ft.Page) -> None:
                 pass
             session.temp_path = None
 
-    def reset_button(button: ft.Button) -> None:
-        button.disabled = False
-        button.content = ft.Text("安装", size=13, color=SURFACE)
-        button.bgcolor = ACCENT
-        button.color = SURFACE
+    def register_install_button(app_id: str, button: ft.Button) -> None:
+        buttons = install_buttons.setdefault(app_id, [])
+        if not any(existing is button for existing in buttons):
+            buttons.append(button)
+
+    def set_install_buttons(
+        app_id: str,
+        text: str,
+        bgcolor: str,
+        color: str,
+        disabled: bool,
+    ) -> None:
+        for button in install_buttons.get(app_id, []):
+            button.content = ft.Text(text, size=13, color=color)
+            button.bgcolor = bgcolor
+            button.color = color
+            button.disabled = disabled
+
+    def reset_buttons(session: InstallSession) -> None:
+        set_install_buttons(session.app["id"], "安装", ACCENT, SURFACE, False)
 
     def close_dialog() -> None:
         nonlocal current_session
@@ -428,6 +380,11 @@ def main(page: ft.Page) -> None:
         else:
             details.append(ft.Text("等待中", size=11, color=TEXT_MUTED))
 
+        if session.error_message and state == "current":
+            details.append(
+                ft.Text(session.error_message, size=11, color="#B91C1C"),
+            )
+
         return ft.Row(
             controls=[
                 indicator,
@@ -468,115 +425,142 @@ def main(page: ft.Page) -> None:
         if session.task and not session.task.done():
             session.task.cancel()
 
-    async def simulate_resolve(session: InstallSession) -> None:
+    async def resolve_package(session: InstallSession) -> None:
         apt_name = session.app["apt_name"]
         version = session.app["version"]
         download_url = session.app.get("download_url") or ""
-        lines = [
-            f"$ apt-cache policy {apt_name}",
-            f"  Candidate: {version}",
-            "  Version table:",
-            f" *** {version} 500",
-            "        500 http://archive.ubuntu.com/ubuntu noble/main amd64 Packages",
-            f"$ apt-get install -s -y {apt_name}",
-            "Reading package lists... Done",
-            "Building dependency tree... Done",
-            "Reading state information... Done",
-        ]
+        append_log(session, f"$ apt-cache policy {apt_name}")
+        append_log(session, f"  Candidate: {version}")
         if download_url:
-            lines.append(f"Resolved URL: {download_url}")
-        for line in lines:
-            await asyncio.sleep(0.35)
-            append_log(session, line)
+            append_log(session, f"Resolved URL: {download_url}")
+        else:
+            append_log(session, "Source: system apt repositories")
+        await asyncio.sleep(0.35)
 
-    async def simulate_download(session: InstallSession) -> None:
-        apt_name = session.app["apt_name"]
-        version = session.app["version"]
-        size = session.app["size"]
-        package_format = session.app.get("format", "deb")
-        download_url = session.app.get("download_url") or (
-            f"http://archive.ubuntu.com/ubuntu/pool/main/{apt_name}/"
-            f"{apt_name}_{version}_amd64.{package_format}"
-        )
-        file_descriptor, path = tempfile.mkstemp(
-            prefix=f"{apt_name}-", suffix=f".{package_format}.part"
-        )
+    async def real_download(session: InstallSession) -> None:
+        if session.skip_download:
+            append_log(session, "使用系统软件源，无需单独下载 deb")
+            session.progress = 1.0
+            render_steps(session)
+            await asyncio.sleep(0.2)
+            return
+
+        url = session.app["download_url"]
+        prefix = f"{session.app['apt_name']}-"
+        suffix = f".{session.app.get('format', 'deb')}.part"
+        file_descriptor, path = tempfile.mkstemp(prefix=prefix, suffix=suffix)
+        os.close(file_descriptor)
         session.temp_path = path
+        append_log(session, f"GET {url}")
         append_log(session, f"Saving temporary package to {path}")
 
-        with os.fdopen(file_descriptor, "wb") as deb_file:
-            total_steps = 20
-            for step in range(1, total_steps + 1):
-                await asyncio.sleep(0.18)
-                deb_file.write(b"0" * 4096)
-                deb_file.flush()
-                session.progress = step / total_steps
-                if step in (5, 10, 15, 20):
-                    append_log(
-                        session,
-                        f"Get:{step} {download_url} [{size}]  {int(session.progress * 100)}%",
-                    )
-                render_steps(session)
-        append_log(session, f"Fetched {size} in 2s")
+        last_percent = -1
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(30.0, connect=10.0),
+            follow_redirects=True,
+            headers={"User-Agent": "linux-app-store/0.1"},
+        ) as client:
+            async with client.stream("GET", url) as response:
+                response.raise_for_status()
+                total = int(response.headers.get("content-length") or 0)
+                downloaded = 0
+                with open(path, "wb") as target:
+                    async for chunk in response.aiter_bytes(64 * 1024):
+                        target.write(chunk)
+                        downloaded += len(chunk)
+                        if total:
+                            session.progress = min(downloaded / total, 1.0)
+                        else:
+                            session.progress = min(0.95, session.progress + 0.02)
+                        percent = int(session.progress * 100)
+                        if percent >= last_percent + 5:
+                            last_percent = percent
+                            append_log(session, f"Downloaded {percent}% ({downloaded} bytes)")
+                        render_steps(session)
 
-    async def simulate_install(session: InstallSession) -> None:
-        apt_name = session.app["apt_name"]
-        version = session.app["version"]
-        lines = [
-            f"$ sudo dpkg -i {session.temp_path}",
-            f"Selecting previously unselected package {apt_name}.",
-            "(Reading database ... 123456 files and directories currently installed.)",
-            f"Preparing to unpack .../archives/{apt_name}.deb ...",
-            f"Unpacking {apt_name} ({version}) ...",
-            f"Setting up {apt_name} ({version}) ...",
-            "Processing triggers for desktop-database ...",
-        ]
-        for line in lines:
-            await asyncio.sleep(0.22)
-            append_log(session, line)
+        session.progress = 1.0
+        append_log(session, f"Download finished: {downloaded} bytes")
+
+    async def real_install(session: InstallSession) -> None:
+        if session.temp_path:
+            command = ["pkexec", "apt-get", "install", "-y", session.temp_path]
+        else:
+            command = ["pkexec", "apt-get", "install", "-y", session.app["apt_name"]]
+
+        append_log(session, "$ " + " ".join(command))
+        process = await asyncio.create_subprocess_exec(
+            *command,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+        )
+        if process.stdout is None:
+            raise RuntimeError("无法读取 apt-get 输出")
+
+        while True:
+            raw_line = await process.stdout.readline()
+            if not raw_line:
+                break
+            append_log(session, raw_line.decode("utf-8", errors="replace").rstrip())
+
+        return_code = await process.wait()
+        if return_code != 0:
+            raise RuntimeError(f"apt-get install 失败，退出码 {return_code}")
 
     async def run_install(session: InstallSession) -> None:
         nonlocal current_session
+        app_id = session.app["id"]
         name = session.app["name"]
         try:
             set_phase(session, Phase.RESOLVING, "正在解析软件源与版本信息…")
-            await simulate_resolve(session)
+            await resolve_package(session)
 
             set_phase(session, Phase.DOWNLOADING, "正在下载安装包…")
-            await simulate_download(session)
+            await real_download(session)
 
             set_phase(session, Phase.INSTALLING, "正在安装，请稍候…")
-            await simulate_install(session)
+            await real_install(session)
 
             cleanup_temp(session)
-            installed_names.add(name)
-            installing_names.discard(name)
-            session.button.content = ft.Text("已安装", size=13, color="#16803C")
-            session.button.bgcolor = "#E7F7ED"
-            session.button.color = "#16803C"
+            installed_names.add(app_id)
+            installing_names.discard(app_id)
+            set_install_buttons(app_id, "已安装", "#E7F7ED", "#16803C", True)
             set_phase(session, Phase.COMPLETE, "安装完成，可以关闭窗口。")
         except asyncio.CancelledError:
             cleanup_temp(session)
-            installing_names.discard(name)
-            reset_button(session.button)
+            installing_names.discard(app_id)
+            reset_buttons(session)
             install_dialog.open = False
             current_session = None
+            page.update()
+        except Exception as error:
+            session.error_message = str(error)
+            cleanup_temp(session)
+            installing_names.discard(app_id)
+            reset_buttons(session)
+            append_log(session, f"ERROR: {error}")
+            install_dialog.title.value = f"安装失败 - {name}"
+            stage_hint.value = f"安装失败：{error}"
+            close_button.visible = True
+            render_steps(session)
             page.update()
 
     async def start_install(app: dict, button: ft.Button) -> None:
         nonlocal current_session
+        app_id = app["id"]
         name = app["name"]
-        if name in installing_names or name in installed_names:
+        if app_id in installing_names or app_id in installed_names:
             return
 
         session = InstallSession(app=app, button=button)
+        session.buttons = list(install_buttons.get(app_id, []))
+        if not any(existing is button for existing in session.buttons):
+            session.buttons.append(button)
+        register_install_button(app_id, button)
+        session.skip_download = not app.get("download_url")
         current_session = session
-        installing_names.add(name)
-        button.disabled = True
-        button.content = ft.Text("安装中", size=13, color=ACCENT)
-        button.bgcolor = "#EEF2FF"
-        button.color = ACCENT
-        session.log_lines = [f"$ sudo apt-get install -y {app['apt_name']}"]
+        installing_names.add(app_id)
+        set_install_buttons(app_id, "安装中", "#EEF2FF", ACCENT, True)
+        session.log_lines = [f"$ pkexec apt-get install -y {app['apt_name']}"]
         log_text.value = "\n".join(session.log_lines)
         details_tile.expanded = False
         install_dialog.title.value = f"安装 {name}"
@@ -636,36 +620,203 @@ def main(page: ft.Page) -> None:
             )
 
         render_apps(search_field.value)
+        if current_detail_app is not None:
+            detail_panel.content = build_detail(current_detail_app)
+            page.update()
 
-    def build_card(app: dict) -> ft.Container:
-        name = app["name"]
-        installed = name in installed_names
+    def build_detail(app: dict) -> ft.Column:
+        app_id = app["id"]
+        installed = app_id in installed_names
+        installing = app_id in installing_names
         loading = app.get("loading", False)
         available = app.get("available", True)
-        can_install = available and not loading and not installed
+        can_install = available and not loading and not installed and not installing
 
-        if loading:
-            button_content = ft.Text("加载中", size=13, color=TEXT_MUTED)
-            button_bgcolor = "#F3F4F6"
+        if installed:
+            button_text, button_bg, button_color = "已安装", "#E7F7ED", "#16803C"
+        elif installing:
+            button_text, button_bg, button_color = "安装中", "#EEF2FF", ACCENT
+        elif loading:
+            button_text, button_bg, button_color = "加载中", "#F3F4F6", TEXT_MUTED
         elif not available:
-            button_content = ft.Text("不可用", size=13, color=TEXT_MUTED)
-            button_bgcolor = "#F3F4F6"
-        elif installed:
-            button_content = ft.Text("已安装", size=13, color="#16803C")
-            button_bgcolor = "#E7F7ED"
+            button_text, button_bg, button_color = "不可用", "#F3F4F6", TEXT_MUTED
         else:
-            button_content = ft.Text("安装", size=13, color=SURFACE)
-            button_bgcolor = ACCENT
+            button_text, button_bg, button_color = "安装", ACCENT, SURFACE
+
+        install_button = ft.Button(
+            content=ft.Text(button_text, size=13, color=button_color),
+            bgcolor=button_bg,
+            color=button_color,
+            width=120,
+            height=40,
+            elevation=0,
+            disabled=not can_install,
+        )
+        register_install_button(app_id, install_button)
+
+        async def on_install(event: ft.ControlEvent) -> None:
+            await start_install(app, install_button)
+
+        if can_install:
+            install_button.on_click = on_install
+
+        raw_version = app.get("version", "")
+        version_text = (
+            "…"
+            if loading
+            else f"v{raw_version}"
+            if raw_version and raw_version != "—"
+            else "—"
+        )
+        status_text = (
+            "正在获取版本信息…"
+            if loading
+            else app.get("source_message") or "暂无可用安装包"
+            if not available
+            else "已安装"
+            if installed
+            else "可安装"
+        )
+
+        def info_row(label: str, value: str) -> ft.Row:
+            return ft.Row(
+                controls=[
+                    ft.Text(label, size=12, color=TEXT_MUTED, width=76),
+                    ft.Text(value or "—", size=12, color=TEXT_PRIMARY, expand=True),
+                ],
+                spacing=8,
+            )
+
+        return ft.Column(
+            controls=[
+                ft.Row(
+                    controls=[
+                        ft.TextButton(
+                            content=ft.Text("← 返回", size=13, color=TEXT_SECONDARY),
+                            on_click=lambda event: show_list(),
+                        )
+                    ]
+                ),
+                ft.Container(
+                    content=ft.Row(
+                        controls=[
+                            ft.Container(
+                                content=ft.Icon(app["icon"], color=SURFACE, size=30),
+                                width=72,
+                                height=72,
+                                border_radius=18,
+                                bgcolor=app["color"],
+                                alignment=ft.Alignment(0, 0),
+                            ),
+                            ft.Column(
+                                controls=[
+                                    ft.Text(
+                                        app["name"],
+                                        size=24,
+                                        weight=ft.FontWeight.W_600,
+                                        color=TEXT_PRIMARY,
+                                    ),
+                                    ft.Text(version_text, size=13, color=ACCENT),
+                                    ft.Text(status_text, size=12, color=TEXT_SECONDARY),
+                                ],
+                                spacing=6,
+                                expand=True,
+                            ),
+                        ],
+                        spacing=18,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                    padding=ft.Padding(28, 16, 28, 8),
+                ),
+                ft.Container(
+                    content=ft.Column(
+                        controls=[
+                            ft.Text("软件信息", size=16, weight=ft.FontWeight.W_600),
+                            info_row("说明", app["description"]),
+                            info_row("分类", app["category"]),
+                            info_row("版本", raw_version or "—"),
+                            info_row("架构", app.get("arch", "x64")),
+                            info_row("格式", app.get("format", "deb")),
+                            info_row("大小", app.get("size", "—")),
+                            info_row(
+                                "来源",
+                                f"app-tools/{app['source']}" if app.get("source") else "系统软件源",
+                            ),
+                            info_row("下载地址", app.get("download_url", "")),
+                        ],
+                        spacing=12,
+                    ),
+                    bgcolor=SURFACE,
+                    border_radius=18,
+                    padding=ft.Padding(20, 20, 20, 20),
+                    margin=ft.Margin(28, 0, 28, 0),
+                ),
+                ft.Container(
+                    content=ft.Column(
+                        controls=[
+                            install_button,
+                            ft.Text(
+                                "安装时会通过 pkexec 请求管理员授权，并调用 apt-get install。",
+                                size=12,
+                                color=TEXT_MUTED,
+                            ),
+                        ],
+                        spacing=10,
+                        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                    padding=ft.Padding(28, 12, 28, 24),
+                ),
+            ],
+            spacing=8,
+            expand=True,
+            scroll=ft.ScrollMode.AUTO,
+        )
+
+    def show_detail(app: dict) -> None:
+        nonlocal current_detail_app
+        current_detail_app = app
+        detail_panel.content = build_detail(app)
+        detail_panel.visible = True
+        list_panel.visible = False
+        page.update()
+
+    def show_list() -> None:
+        nonlocal current_detail_app
+        current_detail_app = None
+        detail_panel.visible = False
+        list_panel.visible = True
+        render_apps(search_field.value)
+
+    def build_card(app: dict) -> ft.Container:
+        app_id = app["id"]
+        name = app["name"]
+        installed = app_id in installed_names
+        installing = app_id in installing_names
+        loading = app.get("loading", False)
+        available = app.get("available", True)
+        can_install = available and not loading and not installed and not installing
+
+        if installing:
+            button_text, button_bgcolor, button_color = "安装中", "#EEF2FF", ACCENT
+        elif installed:
+            button_text, button_bgcolor, button_color = "已安装", "#E7F7ED", "#16803C"
+        elif loading:
+            button_text, button_bgcolor, button_color = "加载中", "#F3F4F6", TEXT_MUTED
+        elif not available:
+            button_text, button_bgcolor, button_color = "不可用", "#F3F4F6", TEXT_MUTED
+        else:
+            button_text, button_bgcolor, button_color = "安装", ACCENT, SURFACE
 
         button = ft.Button(
-            content=button_content,
+            content=ft.Text(button_text, size=13, color=button_color),
             bgcolor=button_bgcolor,
-            color="#16803C" if installed else TEXT_MUTED if (loading or not available) else SURFACE,
+            color=button_color,
             width=108,
             height=38,
             elevation=0,
             disabled=not can_install,
         )
+        register_install_button(app_id, button)
 
         async def on_install(event: ft.ControlEvent) -> None:
             await start_install(app, button)
@@ -726,14 +877,19 @@ def main(page: ft.Page) -> None:
             spacing=5,
             expand=True,
         )
+        clickable_info = ft.Container(
+            content=ft.Row(
+                controls=[icon_box, info],
+                spacing=16,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+            expand=True,
+            on_click=lambda event: show_detail(app),
+        )
 
         return ft.Container(
             content=ft.Row(
-                controls=[
-                    icon_box,
-                    info,
-                    button,
-                ],
+                controls=[clickable_info, button],
                 spacing=16,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
@@ -786,37 +942,42 @@ def main(page: ft.Page) -> None:
 
     search_field.on_change = on_search_change
 
-    page.add(
-        ft.Column(
-            controls=[
-                ft.Container(
-                    content=search_field,
-                    padding=ft.Padding(28, 24, 28, 12),
-                ),
-                ft.Container(
-                    content=ft.Column(
-                        controls=[
-                            ft.Text(
-                                "发现应用",
-                                size=20,
-                                weight=ft.FontWeight.W_600,
-                                color=TEXT_PRIMARY,
-                            ),
-                            ft.Container(
-                                content=apps_view,
-                                bgcolor=SURFACE,
-                                border_radius=18,
-                                clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
-                                expand=True,
-                            ),
-                        ],
-                        spacing=14,
-                        expand=True,
-                    ),
-                    padding=ft.Padding(28, 8, 28, 24),
+    list_panel.content = ft.Column(
+        controls=[
+            ft.Container(
+                content=search_field,
+                padding=ft.Padding(28, 24, 28, 12),
+            ),
+            ft.Container(
+                content=ft.Column(
+                    controls=[
+                        ft.Text(
+                            "发现应用",
+                            size=20,
+                            weight=ft.FontWeight.W_600,
+                            color=TEXT_PRIMARY,
+                        ),
+                        ft.Container(
+                            content=apps_view,
+                            bgcolor=SURFACE,
+                            border_radius=18,
+                            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                            expand=True,
+                        ),
+                    ],
+                    spacing=14,
                     expand=True,
                 ),
-            ],
+                padding=ft.Padding(28, 8, 28, 24),
+                expand=True,
+            ),
+        ],
+        spacing=0,
+        expand=True,
+    )
+    page.add(
+        ft.Column(
+            controls=[list_panel, detail_panel],
             spacing=0,
             expand=True,
         )
