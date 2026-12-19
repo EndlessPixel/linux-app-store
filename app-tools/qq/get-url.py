@@ -36,10 +36,25 @@
 
 import argparse
 import json
+import sys
 import urllib.request
+from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from common import (  # noqa: E402
+    error_result,
+    filter_packages,
+    make_package,
+    normalize_arch,
+    ok_result,
+    print_result,
+)
+
 CONFIG_URL = "https://qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/pcConfig.json"
+APP_ID = "qq"
+APP_NAME = "QQ"
 
 
 class QQPackageSource:
@@ -64,27 +79,29 @@ class QQPackageSource:
         x64_urls = linux.get("x64DownloadUrl", {})
         for package_format, url in x64_urls.items():
             packages.append(
-                {
-                    "name": "QQ",
-                    "version": version,
-                    "update_date": update_date,
-                    "arch": "x64",
-                    "format": package_format,
-                    "url": url,
-                }
+                make_package(
+                    APP_ID,
+                    APP_NAME,
+                    version,
+                    update_date,
+                    "x64",
+                    package_format,
+                    url,
+                )
             )
 
         arm_urls = linux.get("armDownloadUrl", {})
         for package_format, url in arm_urls.items():
             packages.append(
-                {
-                    "name": "QQ",
-                    "version": version,
-                    "update_date": update_date,
-                    "arch": "arm64",
-                    "format": package_format,
-                    "url": url,
-                }
+                make_package(
+                    APP_ID,
+                    APP_NAME,
+                    version,
+                    update_date,
+                    "arm64",
+                    package_format,
+                    url,
+                )
             )
 
         for arch_key, arch in (
@@ -94,30 +111,43 @@ class QQPackageSource:
             url = linux.get(arch_key)
             if url:
                 packages.append(
-                    {
-                        "name": "QQ",
-                        "version": version,
-                        "update_date": update_date,
-                        "arch": arch,
-                        "format": "deb",
-                        "url": url,
-                    }
+                    make_package(
+                        APP_ID,
+                        APP_NAME,
+                        version,
+                        update_date,
+                        arch,
+                        "deb",
+                        url,
+                    )
                 )
 
         return packages
 
     def get_package(self, arch: str = "x64", package_format: str = "deb") -> dict[str, str]:
-        normalized_arch = arch.lower().replace("amd64", "x64").replace("x86_64", "x64")
-        normalized_arch = normalized_arch.replace("aarch64", "arm64")
+        matched = filter_packages(self.list_packages(), arch, package_format)
+        if matched:
+            return matched[0]
 
-        for package in self.list_packages():
-            if package["arch"] == normalized_arch and package["format"] == package_format:
-                return package
-
+        normalized_arch = normalize_arch(arch)
         raise LookupError(f"未找到 QQ {normalized_arch} 的 {package_format} 安装包")
 
+    def get_result(
+        self,
+        arch: str | None = None,
+        package_format: str | None = None,
+    ) -> dict[str, Any]:
+        try:
+            packages = filter_packages(self.list_packages(), arch, package_format)
+        except Exception as error:
+            return error_result(APP_ID, APP_NAME, str(error))
+
+        if not packages:
+            return error_result(APP_ID, APP_NAME, "未找到匹配的 QQ 安装包")
+        return ok_result(APP_ID, APP_NAME, packages)
+
     def get_url(self, arch: str = "x64", package_format: str = "deb") -> str:
-        return self.get_package(arch, package_format)["url"]
+        return self.get_package(arch, package_format)["download_url"]
 
 
 def main() -> None:
@@ -136,11 +166,10 @@ def main() -> None:
 
     source = QQPackageSource()
     if args.list:
-        print(json.dumps(source.list_packages(), ensure_ascii=False, indent=2))
-        return
+        raise SystemExit(print_result(source.get_result(), args.url_only))
 
-    package = source.get_package(args.arch, args.package_format)
-    print(package["url"] if args.url_only else json.dumps(package, ensure_ascii=False, indent=2))
+    result = source.get_result(args.arch, args.package_format)
+    raise SystemExit(print_result(result, args.url_only))
 
 
 if __name__ == "__main__":
