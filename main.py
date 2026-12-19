@@ -333,7 +333,9 @@ def main(page: ft.Page) -> None:
         for index, row in enumerate(step_rows):
             row.content = build_step_content(session, index)
             row.bgcolor = "#EEF3FF" if index == current_index else None
-        close_button.visible = session.phase is Phase.COMPLETE
+        close_button.visible = (
+            session.phase is Phase.COMPLETE or bool(session.error_message)
+        )
         page.update()
 
     def set_phase(session: InstallSession, phase: Phase, hint: str) -> None:
@@ -342,10 +344,15 @@ def main(page: ft.Page) -> None:
         render_steps(session)
 
     async def request_cancel(session: InstallSession) -> None:
+        nonlocal current_session
         if session.phase not in (Phase.RESOLVING, Phase.DOWNLOADING):
             return
         if session.task and not session.task.done():
             session.task.cancel()
+        reset_buttons(session)
+        install_dialog.open = False
+        current_session = None
+        page.update()
 
     async def resolve_package(session: InstallSession) -> None:
         apt_name = session.app["apt_name"]
