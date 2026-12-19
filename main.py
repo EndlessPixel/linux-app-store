@@ -1,4 +1,8 @@
 import asyncio
+import enum
+import os
+import tempfile
+from dataclasses import dataclass, field
 
 import flet as ft
 
@@ -73,6 +77,34 @@ APPS = [
 ]
 
 
+class Phase(enum.Enum):
+    IDLE = "idle"
+    RESOLVING = "resolving"
+    DOWNLOADING = "downloading"
+    INSTALLING = "installing"
+    COMPLETE = "complete"
+
+
+STEP_LABELS = ("解析", "下载", "安装", "完成")
+PHASE_INDEX = {
+    Phase.RESOLVING: 0,
+    Phase.DOWNLOADING: 1,
+    Phase.INSTALLING: 2,
+    Phase.COMPLETE: 3,
+}
+
+
+@dataclass
+class InstallSession:
+    app: dict
+    button: ft.Button
+    phase: Phase = Phase.IDLE
+    task: asyncio.Task | None = None
+    temp_path: str | None = None
+    log_lines: list[str] = field(default_factory=list)
+    progress: float = 0.0
+
+
 def main(page: ft.Page) -> None:
     page.title = "应用安装器"
     page.window.width = 900
@@ -107,61 +139,269 @@ def main(page: ft.Page) -> None:
         scroll=ft.ScrollMode.AUTO,
     )
 
-    progress_bar = ft.ProgressBar(
-        value=0,
-        width=360,
-        height=6,
-        color=ACCENT,
-        bgcolor="#E8ECF5",
-    )
-    progress_text = ft.Text("准备安装…", size=13, color=TEXT_SECONDARY)
+    current_session: InstallSession | None = None
+
+    stage_hint = ft.Text("准备安装…", size=13, color=TEXT_SECONDARY)
+    step_rows = [
+        ft.Container(padding=ft.Padding(10, 8, 10, 8), border_radius=12)
+        for _ in STEP_LABELS
+    ]
     log_text = ft.Text(
         value="",
         font_family="monospace",
         size=11,
         color="#4B5563",
     )
-    log_panel = ft.Container(
-        content=log_text,
-        width=360,
-        height=118,
-        bgcolor="#F7F8FC",
-        border_radius=12,
-        padding=ft.Padding(12, 10, 12, 10),
+    log_column = ft.Column(
+        controls=[log_text],
+        height=150,
+        scroll=ft.ScrollMode.AUTO,
+        auto_scroll=True,
+    )
+    details_tile = ft.ExpansionTile(
+        title=ft.Text("查看详情", size=12, color=TEXT_SECONDARY),
+        controls=[log_column],
+        expanded=False,
+        dense=True,
+        maintain_state=True,
+    )
+    close_button = ft.Button(
+        content=ft.Text("关闭", size=13),
+        width=80,
+        height=36,
+        visible=False,
+        on_click=lambda event: close_dialog(),
     )
     install_dialog = ft.AlertDialog(
         modal=True,
         open=False,
         title=ft.Text("正在安装", size=18, weight=ft.FontWeight.W_600),
-        content=ft.Column(
-            controls=[
-                progress_text,
-                progress_bar,
-                log_panel,
-            ],
-            spacing=12,
-            tight=True,
+        content=ft.Container(
+            width=430,
+            content=ft.Column(
+                controls=[
+                    stage_hint,
+                    *step_rows,
+                    details_tile,
+                ],
+                spacing=8,
+                tight=True,
+            ),
         ),
+        actions=[close_button],
     )
 
-    async def start_install(app: dict, button: ft.Button) -> None:
-        name = app["name"]
-        if name in installing_names or name in installed_names:
-            return
+    def append_log(session: InstallSession, line: str) -> None:
+        session.log_lines.append(line)
+        log_text.value = "\n".join(session.log_lines)
+        page.update()
 
-        apt_name = app["apt_name"]
-        version = app["version"]
-        size = app["size"]
-        log_lines = [f"$ sudo apt-get install -y {apt_name}"]
-        stages = [
+    def cleanup_temp(session: InstallSession) -> None:
+        if session.temp_path:
+            try:
+                os.remove(session.temp_path)
+            except FileNotFoundError:
+                pass
+            session.temp_path = None
+
+    def reset_button(button: ft.Button) -> None:
+        button.disabled = False
+        button.content = ft.Text("安装", size=13, color=SURFACE)
+        button.bgcolor = ACCENT
+        button.color = SURFACE
+
+    def close_dialog() -> None:
+        nonlocal current_session
+        install_dialog.open = False
+        current_session = None
+        page.update()
+
+    def make_cancel_button(session: InstallSession) -> ft.Button:
+        async def on_cancel(event: ft.ControlEvent) -> None:
+            await request_cancel(session)
+
+        return ft.Button(
+            content=ft.Text("取消", size=12, color=TEXT_SECONDARY),
+            bgcolor="#F3F4F6",
+            color=TEXT_SECONDARY,
+            width=84,
+            height=30,
+            elevation=0,
+            on_click=on_cancel,
+        )
+
+    def build_step_content(session: InstallSession, index: int) -> ft.Row:
+        current_index = PHASE_INDEX.get(session.phase, -1)
+        if index < current_index:
+            state = "done"
+        elif index == current_index:
+            state = "current"
+        else:
+            state = "pending"
+
+        if state == "done":
+            indicator = ft.Container(
+                content=ft.Text("✓", size=13, color="#16803C", weight=ft.FontWeight.W_700),
+                width=24,
+                height=24,
+                border_radius=12,
+                bgcolor="#E7F7ED",
+                alignment=ft.Alignment(0, 0),
+            )
+        elif state == "current":
+            indicator = ft.Container(
+                content=ft.Text(str(index + 1), size=12, color=SURFACE, weight=ft.FontWeight.W_700),
+                width=24,
+                height=24,
+                border_radius=12,
+                bgcolor=ACCENT,
+                alignment=ft.Alignment(0, 0),
+            )
+        else:
+            indicator = ft.Container(
+                content=ft.Text(str(index + 1), size=12, color=TEXT_MUTED),
+                width=24,
+                height=24,
+                border_radius=12,
+                bgcolor="#ECEEF3",
+                alignment=ft.Alignment(0, 0),
+            )
+
+        label_color = (
+            TEXT_PRIMARY
+            if state == "done"
+            else ACCENT
+            if state == "current"
+            else TEXT_MUTED
+        )
+        details: list[ft.Control] = []
+
+        if state == "done":
+            details.append(ft.Text("已完成", size=11, color=TEXT_MUTED))
+        elif state == "current":
+            if index == 0:
+                details.append(ft.Text("正在解析软件源与版本信息…", size=12, color=TEXT_SECONDARY))
+                details.append(make_cancel_button(session))
+            elif index == 1:
+                details.append(
+                    ft.ProgressBar(
+                        value=session.progress,
+                        height=5,
+                        color=ACCENT,
+                        bgcolor="#E8ECF5",
+                    )
+                )
+                details.append(
+                    ft.Row(
+                        controls=[
+                            ft.Text(f"已下载 {int(session.progress * 100)}%", size=11, color=TEXT_SECONDARY),
+                            make_cancel_button(session),
+                        ],
+                        alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    )
+                )
+            elif index == 2:
+                details.append(
+                    ft.Text(
+                        "安装已开始，无法中断",
+                        size=12,
+                        color="#B45309",
+                        weight=ft.FontWeight.W_600,
+                    )
+                )
+            else:
+                details.append(ft.Text("正在完成安装…", size=12, color=TEXT_SECONDARY))
+        else:
+            details.append(ft.Text("等待中", size=11, color=TEXT_MUTED))
+
+        return ft.Row(
+            controls=[
+                indicator,
+                ft.Column(
+                    controls=[
+                        ft.Text(
+                            STEP_LABELS[index],
+                            size=13,
+                            color=label_color,
+                            weight=ft.FontWeight.W_600,
+                        ),
+                        *details,
+                    ],
+                    spacing=6,
+                    expand=True,
+                ),
+            ],
+            spacing=12,
+            vertical_alignment=ft.CrossAxisAlignment.CENTER,
+        )
+
+    def render_steps(session: InstallSession) -> None:
+        current_index = PHASE_INDEX.get(session.phase, -1)
+        for index, row in enumerate(step_rows):
+            row.content = build_step_content(session, index)
+            row.bgcolor = "#EEF3FF" if index == current_index else None
+        close_button.visible = session.phase is Phase.COMPLETE
+        page.update()
+
+    def set_phase(session: InstallSession, phase: Phase, hint: str) -> None:
+        session.phase = phase
+        stage_hint.value = hint
+        render_steps(session)
+
+    async def request_cancel(session: InstallSession) -> None:
+        if session.phase not in (Phase.RESOLVING, Phase.DOWNLOADING):
+            return
+        if session.task and not session.task.done():
+            session.task.cancel()
+
+    async def simulate_resolve(session: InstallSession) -> None:
+        apt_name = session.app["apt_name"]
+        version = session.app["version"]
+        lines = [
+            f"$ apt-cache policy {apt_name}",
+            f"  Candidate: {version}",
+            "  Version table:",
+            f" *** {version} 500",
+            "        500 http://archive.ubuntu.com/ubuntu noble/main amd64 Packages",
+            f"$ apt-get install -s -y {apt_name}",
             "Reading package lists... Done",
             "Building dependency tree... Done",
             "Reading state information... Done",
-            f"The following NEW package will be installed: {apt_name}",
-            f"Need to get {size} of archives.",
-            f"After this operation, {size} of disk space will be used.",
-            f"Get:1 http://archive.ubuntu.com/ubuntu noble/main amd64 {apt_name} {version} [{size}]",
-            f"Fetched {size} in 2s",
+        ]
+        for line in lines:
+            await asyncio.sleep(0.35)
+            append_log(session, line)
+
+    async def simulate_download(session: InstallSession) -> None:
+        apt_name = session.app["apt_name"]
+        version = session.app["version"]
+        size = session.app["size"]
+        file_descriptor, path = tempfile.mkstemp(prefix=f"{apt_name}-", suffix=".deb.part")
+        session.temp_path = path
+        append_log(session, f"Saving temporary package to {path}")
+
+        with os.fdopen(file_descriptor, "wb") as deb_file:
+            total_steps = 20
+            for step in range(1, total_steps + 1):
+                await asyncio.sleep(0.18)
+                deb_file.write(b"0" * 4096)
+                deb_file.flush()
+                session.progress = step / total_steps
+                if step in (5, 10, 15, 20):
+                    append_log(
+                        session,
+                        f"Get:{step} http://archive.ubuntu.com/ubuntu noble/main amd64 "
+                        f"{apt_name} {version} [{size}]  {int(session.progress * 100)}%",
+                    )
+                render_steps(session)
+        append_log(session, f"Fetched {size} in 2s")
+
+    async def simulate_install(session: InstallSession) -> None:
+        apt_name = session.app["apt_name"]
+        version = session.app["version"]
+        lines = [
+            f"$ sudo dpkg -i {session.temp_path}",
             f"Selecting previously unselected package {apt_name}.",
             "(Reading database ... 123456 files and directories currently installed.)",
             f"Preparing to unpack .../archives/{apt_name}.deb ...",
@@ -169,39 +409,58 @@ def main(page: ft.Page) -> None:
             f"Setting up {apt_name} ({version}) ...",
             "Processing triggers for desktop-database ...",
         ]
-        total_steps = len(stages) + 1
+        for line in lines:
+            await asyncio.sleep(0.22)
+            append_log(session, line)
 
+    async def run_install(session: InstallSession) -> None:
+        nonlocal current_session
+        name = session.app["name"]
+        try:
+            set_phase(session, Phase.RESOLVING, "正在解析软件源与版本信息…")
+            await simulate_resolve(session)
+
+            set_phase(session, Phase.DOWNLOADING, "正在下载安装包…")
+            await simulate_download(session)
+
+            set_phase(session, Phase.INSTALLING, "正在安装，请稍候…")
+            await simulate_install(session)
+
+            cleanup_temp(session)
+            installed_names.add(name)
+            installing_names.discard(name)
+            session.button.content = ft.Text("已安装", size=13, color="#16803C")
+            session.button.bgcolor = "#E7F7ED"
+            session.button.color = "#16803C"
+            set_phase(session, Phase.COMPLETE, "安装完成，可以关闭窗口。")
+        except asyncio.CancelledError:
+            cleanup_temp(session)
+            installing_names.discard(name)
+            reset_button(session.button)
+            install_dialog.open = False
+            current_session = None
+            page.update()
+
+    async def start_install(app: dict, button: ft.Button) -> None:
+        nonlocal current_session
+        name = app["name"]
+        if name in installing_names or name in installed_names:
+            return
+
+        session = InstallSession(app=app, button=button)
+        current_session = session
         installing_names.add(name)
         button.disabled = True
         button.content = ft.Text("安装中", size=13, color=ACCENT)
         button.bgcolor = "#EEF2FF"
         button.color = ACCENT
-        install_dialog.title.value = f"正在安装 {name}"
-        progress_text.value = "准备安装…"
-        progress_bar.value = 0
-        log_text.value = "\n".join(log_lines)
+        session.log_lines = [f"$ sudo apt-get install -y {app['apt_name']}"]
+        log_text.value = "\n".join(session.log_lines)
+        details_tile.expanded = False
+        install_dialog.title.value = f"安装 {name}"
         install_dialog.open = True
-        page.update()
-
-        for step in range(1, total_steps + 1):
-            value = step / total_steps
-            progress_bar.value = value
-            progress_text.value = f"正在安装 {name} · {int(value * 100)}%"
-            if step <= len(stages):
-                log_lines.append(stages[step - 1])
-            else:
-                log_lines.append(f"Done: {apt_name} installed successfully.")
-            log_text.value = "\n".join(log_lines[-6:])
-            page.update()
-            await asyncio.sleep(0.15)
-
-        install_dialog.open = False
-        installed_names.add(name)
-        installing_names.discard(name)
-        button.content = ft.Text("已安装", size=13, color="#16803C")
-        button.bgcolor = "#E7F7ED"
-        button.color = "#16803C"
-        page.update()
+        set_phase(session, Phase.RESOLVING, "正在解析软件源与版本信息…")
+        session.task = asyncio.create_task(run_install(session))
 
     def build_card(app: dict) -> ft.Container:
         name = app["name"]
