@@ -1,8 +1,12 @@
 import asyncio
 import enum
+import importlib.util
 import os
+import platform
 import tempfile
 from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
 
 import flet as ft
 
@@ -13,28 +17,105 @@ TEXT_MUTED = "#9CA3AF"
 SURFACE = "#FFFFFF"
 BACKGROUND = "#F7F8FC"
 
-APPS = [
+TOOL_DIR = Path(__file__).resolve().parent / "app-tools"
+TOOL_DEFS = {
+    "qq": ("qq/get-url.py", "QQPackageSource"),
+    "wechat": ("wechat/get-url.py", "WechatPackageSource"),
+    "wps": ("wps/get-url.py", "WPSPackageSource"),
+}
+
+
+def _load_module(module_name: str, path: Path) -> Any:
+    spec = importlib.util.spec_from_file_location(module_name, path)
+    if not spec or not spec.loader:
+        raise RuntimeError(f"无法加载模块：{path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_common_module = _load_module("app_tools_common", TOOL_DIR / "common.py")
+normalize_arch = _common_module.normalize_arch
+
+
+def get_local_arch() -> str:
+    return normalize_arch(platform.machine() or "x64")
+
+
+def pick_package(result: dict[str, Any], arch: str) -> dict[str, str] | None:
+    packages = result.get("packages") or []
+    if not packages:
+        return None
+
+    for package in packages:
+        if package.get("arch") == arch and package.get("format") == "deb":
+            return package
+    for package in packages:
+        if package.get("format") == "deb":
+            return package
+    for package in packages:
+        if package.get("arch") == arch:
+            return package
+    return packages[0]
+
+
+APP_CATALOG = [
     {
+        "id": "qq",
         "name": "QQ",
         "description": "与好友随时聊天、分享文件",
         "category": "社交通讯",
         "size": "89 MB",
-        "version": "9.9.8",
+        "version": "…",
         "apt_name": "qq",
         "icon": ft.Icons.CHAT,
         "color": "#3B82F6",
+        "source": "qq",
+        "available": False,
+        "loading": True,
+        "arch": "x64",
+        "format": "deb",
+        "download_url": "",
+        "source_message": "正在获取最新版…",
     },
     {
+        "id": "wechat",
         "name": "微信",
         "description": "连接生活与工作的沟通工具",
         "category": "社交通讯",
-        "size": "126 MB",
-        "version": "8.0.44",
+        "size": "—",
+        "version": "…",
         "apt_name": "wechat",
         "icon": ft.Icons.CHAT,
         "color": "#22C55E",
+        "source": "wechat",
+        "available": False,
+        "loading": True,
+        "arch": "x64",
+        "format": "deb",
+        "download_url": "",
+        "source_message": "正在获取最新版…",
     },
     {
+        "id": "wps",
+        "name": "WPS Office",
+        "description": "文档、表格与演示的办公套件",
+        "category": "办公协作",
+        "size": "—",
+        "version": "…",
+        "apt_name": "wps-office",
+        "icon": ft.Icons.DESCRIPTION,
+        "color": "#1D6FE0",
+        "source": "wps",
+        "available": False,
+        "loading": True,
+        "arch": "x64",
+        "format": "deb",
+        "download_url": "",
+        "source_message": "正在获取最新版…",
+    },
+    {
+        "id": "chrome",
         "name": "Chrome",
         "description": "快速、安全的网页浏览器",
         "category": "网络浏览",
@@ -43,8 +124,16 @@ APPS = [
         "apt_name": "google-chrome-stable",
         "icon": ft.Icons.LANGUAGE,
         "color": "#F59E0B",
+        "source": None,
+        "available": True,
+        "loading": False,
+        "arch": "x64",
+        "format": "deb",
+        "download_url": "",
+        "source_message": "",
     },
     {
+        "id": "vscode",
         "name": "Visual Studio Code",
         "description": "轻量而强大的代码编辑器",
         "category": "开发工具",
@@ -53,8 +142,16 @@ APPS = [
         "apt_name": "code",
         "icon": ft.Icons.CODE,
         "color": "#6366F1",
+        "source": None,
+        "available": True,
+        "loading": False,
+        "arch": "x64",
+        "format": "deb",
+        "download_url": "",
+        "source_message": "",
     },
     {
+        "id": "netease-music",
         "name": "网易云音乐",
         "description": "发现好音乐，收听电台与播客",
         "category": "影音娱乐",
@@ -63,8 +160,16 @@ APPS = [
         "apt_name": "netease-cloud-music",
         "icon": ft.Icons.PLAY_ARROW,
         "color": "#EF4444",
+        "source": None,
+        "available": True,
+        "loading": False,
+        "arch": "x64",
+        "format": "deb",
+        "download_url": "",
+        "source_message": "",
     },
     {
+        "id": "file-manager",
         "name": "文件管理器",
         "description": "整理、浏览和快速查找本地文件",
         "category": "实用工具",
@@ -73,6 +178,13 @@ APPS = [
         "apt_name": "nautilus",
         "icon": ft.Icons.FOLDER,
         "color": "#0EA5E9",
+        "source": None,
+        "available": True,
+        "loading": False,
+        "arch": "x64",
+        "format": "deb",
+        "download_url": "",
+        "source_message": "",
     },
 ]
 
@@ -117,6 +229,7 @@ def main(page: ft.Page) -> None:
 
     installed_names: set[str] = set()
     installing_names: set[str] = set()
+    app_items: list[dict[str, Any]] = [dict(app) for app in APP_CATALOG]
 
     search_field = ft.TextField(
         expand=True,
@@ -358,6 +471,7 @@ def main(page: ft.Page) -> None:
     async def simulate_resolve(session: InstallSession) -> None:
         apt_name = session.app["apt_name"]
         version = session.app["version"]
+        download_url = session.app.get("download_url") or ""
         lines = [
             f"$ apt-cache policy {apt_name}",
             f"  Candidate: {version}",
@@ -369,6 +483,8 @@ def main(page: ft.Page) -> None:
             "Building dependency tree... Done",
             "Reading state information... Done",
         ]
+        if download_url:
+            lines.append(f"Resolved URL: {download_url}")
         for line in lines:
             await asyncio.sleep(0.35)
             append_log(session, line)
@@ -377,7 +493,14 @@ def main(page: ft.Page) -> None:
         apt_name = session.app["apt_name"]
         version = session.app["version"]
         size = session.app["size"]
-        file_descriptor, path = tempfile.mkstemp(prefix=f"{apt_name}-", suffix=".deb.part")
+        package_format = session.app.get("format", "deb")
+        download_url = session.app.get("download_url") or (
+            f"http://archive.ubuntu.com/ubuntu/pool/main/{apt_name}/"
+            f"{apt_name}_{version}_amd64.{package_format}"
+        )
+        file_descriptor, path = tempfile.mkstemp(
+            prefix=f"{apt_name}-", suffix=f".{package_format}.part"
+        )
         session.temp_path = path
         append_log(session, f"Saving temporary package to {path}")
 
@@ -391,8 +514,7 @@ def main(page: ft.Page) -> None:
                 if step in (5, 10, 15, 20):
                     append_log(
                         session,
-                        f"Get:{step} http://archive.ubuntu.com/ubuntu noble/main amd64 "
-                        f"{apt_name} {version} [{size}]  {int(session.progress * 100)}%",
+                        f"Get:{step} {download_url} [{size}]  {int(session.progress * 100)}%",
                     )
                 render_steps(session)
         append_log(session, f"Fetched {size} in 2s")
@@ -462,28 +584,93 @@ def main(page: ft.Page) -> None:
         set_phase(session, Phase.RESOLVING, "正在解析软件源与版本信息…")
         session.task = asyncio.create_task(run_install(session))
 
+    async def load_sources() -> None:
+        local_arch = get_local_arch()
+        for app in app_items:
+            tool_id = app.get("source")
+            if not tool_id:
+                continue
+
+            relative_path, class_name = TOOL_DEFS[tool_id]
+            try:
+                module = await asyncio.to_thread(
+                    _load_module,
+                    f"app_tool_{tool_id}",
+                    TOOL_DIR / relative_path,
+                )
+                source = getattr(module, class_name)()
+                result = await asyncio.to_thread(source.get_result, local_arch, "deb")
+            except Exception as error:
+                app.update(
+                    {
+                        "loading": False,
+                        "available": False,
+                        "version": "—",
+                        "source_message": str(error),
+                    }
+                )
+                continue
+
+            package = pick_package(result, local_arch)
+            if not package:
+                app.update(
+                    {
+                        "loading": False,
+                        "available": False,
+                        "version": "—",
+                        "source_message": result.get("message") or "暂无可用安装包",
+                    }
+                )
+                continue
+
+            app.update(
+                {
+                    "loading": False,
+                    "available": True,
+                    "version": package.get("version") or "—",
+                    "arch": package.get("arch") or local_arch,
+                    "format": package.get("format") or "deb",
+                    "download_url": package.get("download_url") or "",
+                    "source_message": "",
+                }
+            )
+
+        render_apps(search_field.value)
+
     def build_card(app: dict) -> ft.Container:
         name = app["name"]
         installed = name in installed_names
+        loading = app.get("loading", False)
+        available = app.get("available", True)
+        can_install = available and not loading and not installed
+
+        if loading:
+            button_content = ft.Text("加载中", size=13, color=TEXT_MUTED)
+            button_bgcolor = "#F3F4F6"
+        elif not available:
+            button_content = ft.Text("不可用", size=13, color=TEXT_MUTED)
+            button_bgcolor = "#F3F4F6"
+        elif installed:
+            button_content = ft.Text("已安装", size=13, color="#16803C")
+            button_bgcolor = "#E7F7ED"
+        else:
+            button_content = ft.Text("安装", size=13, color=SURFACE)
+            button_bgcolor = ACCENT
 
         button = ft.Button(
-            content=(
-                ft.Text("已安装", size=13, color="#16803C")
-                if installed
-                else ft.Text("安装", size=13, color=SURFACE)
-            ),
-            bgcolor="#E7F7ED" if installed else ACCENT,
-            color="#16803C" if installed else SURFACE,
+            content=button_content,
+            bgcolor=button_bgcolor,
+            color="#16803C" if installed else TEXT_MUTED if (loading or not available) else SURFACE,
             width=108,
             height=38,
             elevation=0,
-            disabled=installed,
+            disabled=not can_install,
         )
 
         async def on_install(event: ft.ControlEvent) -> None:
             await start_install(app, button)
 
-        if not installed:
+        if can_install:
             button.on_click = on_install
 
         icon_box = ft.Container(
@@ -495,14 +682,22 @@ def main(page: ft.Page) -> None:
             alignment=ft.Alignment(0, 0),
         )
 
+        raw_version = app.get("version", "")
+        if loading:
+            version_text = "…"
+        elif raw_version and raw_version != "—":
+            version_text = f"v{raw_version}"
+        else:
+            version_text = "—"
+        version_active = available and not loading
         version_badge = ft.Container(
             content=ft.Text(
-                f'v{app["version"]}',
+                version_text,
                 size=11,
-                color=ACCENT,
+                color=ACCENT if version_active else TEXT_MUTED,
                 weight=ft.FontWeight.W_600,
             ),
-            bgcolor="#EEF2FF",
+            bgcolor="#EEF2FF" if version_active else "#F1F2F5",
             border_radius=8,
             padding=ft.Padding(8, 3, 8, 3),
         )
@@ -515,15 +710,18 @@ def main(page: ft.Page) -> None:
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
         )
 
+        if loading:
+            meta_text = "正在获取版本信息…"
+        elif not available:
+            meta_text = app.get("source_message") or "暂无可用安装包"
+        else:
+            meta_text = f'{app["category"]}  ·  {app["size"]}  ·  {app.get("format", "deb")}'
+
         info = ft.Column(
             controls=[
                 title_row,
                 ft.Text(app["description"], size=13, color=TEXT_SECONDARY),
-                ft.Text(
-                    f'{app["category"]}  ·  {app["size"]}',
-                    size=12,
-                    color=TEXT_MUTED,
-                ),
+                ft.Text(meta_text, size=12, color=TEXT_MUTED),
             ],
             spacing=5,
             expand=True,
@@ -547,11 +745,12 @@ def main(page: ft.Page) -> None:
         keyword = query.strip().casefold()
         matched = [
             app
-            for app in APPS
+            for app in app_items
             if not keyword
             or keyword in app["name"].casefold()
             or keyword in app["description"].casefold()
             or keyword in app["category"].casefold()
+            or keyword in str(app.get("version", "")).casefold()
         ]
 
         apps_view.controls.clear()
@@ -624,6 +823,7 @@ def main(page: ft.Page) -> None:
     )
     page.overlay.append(install_dialog)
     render_apps()
+    page.run_task(load_sources)
 
 
 if __name__ == "__main__":
