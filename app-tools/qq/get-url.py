@@ -152,7 +152,11 @@ class QQPackageSource:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="获取 QQ Linux 最新版下载地址")
-    parser.add_argument("--arch", default="x64", help="架构：x64/arm64/loongarch64/mips64el")
+    parser.add_argument(
+        "--arch",
+        default="x64",
+        help="架构别名：x64/x86_64/amd64/arm64/aarch64/loongarch64/mips64el",
+    )
     parser.add_argument(
         "--format",
         dest="package_format",

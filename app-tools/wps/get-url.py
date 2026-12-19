@@ -76,13 +76,7 @@ class WPSPackageSource:
 
     @staticmethod
     def _parse_arch(title: str) -> str:
-        if "arm" in title.lower():
-            return "arm64"
-        if "64位" in title:
-            return "x64"
-        if "32位" in title:
-            return "x86"
-        return title.lower()
+        return normalize_arch(title)
 
     def get_package(self, arch: str = "x64", package_format: str = "deb") -> dict[str, str]:
         matched = filter_packages(self.list_packages(), arch, package_format)
@@ -112,7 +106,11 @@ class WPSPackageSource:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="获取 WPS Office Linux 最新版下载地址")
-    parser.add_argument("--arch", default="x64", help="架构：x64/x86/arm64")
+    parser.add_argument(
+        "--arch",
+        default="x64",
+        help="架构别名：x64/x86_64/amd64/x86/i686/arm64/aarch64",
+    )
     parser.add_argument(
         "--format",
         dest="package_format",

@@ -1,4 +1,5 @@
 import json
+import re
 import sys
 from typing import Any
 
@@ -7,10 +8,54 @@ STATUS_OK = "ok"
 STATUS_UNAVAILABLE = "unavailable"
 STATUS_ERROR = "error"
 
+ARCH_ALIASES = {
+    "x64": "x64",
+    "x86-64": "x64",
+    "amd64": "x64",
+    "amd-64": "x64",
+    "64bit": "x64",
+    "64-bit": "x64",
+    "64位": "x64",
+    "win64": "x64",
+    "x86": "x86",
+    "x86-32": "x86",
+    "i86": "x86",
+    "i386": "x86",
+    "i486": "x86",
+    "i586": "x86",
+    "i686": "x86",
+    "32bit": "x86",
+    "32-bit": "x86",
+    "32位": "x86",
+    "win32": "x86",
+    "arm64": "arm64",
+    "aarch64": "arm64",
+    "armv8": "arm64",
+    "arm-v8": "arm64",
+    "arm": "armv7",
+    "armv7": "armv7",
+    "armv7l": "armv7",
+    "armhf": "armv7",
+    "loongarch64": "loongarch64",
+    "loongarch": "loongarch64",
+    "mips64el": "mips64el",
+    "mips": "mips64el",
+}
+
 
 def normalize_arch(arch: str) -> str:
-    normalized = arch.lower().replace("amd64", "x64").replace("x86_64", "x64")
-    return normalized.replace("aarch64", "arm64")
+    value = arch.strip().lower().replace("_", "-").replace(" ", "-")
+    value = re.sub(r"-+", "-", value)
+
+    if value in ARCH_ALIASES:
+        return ARCH_ALIASES[value]
+    if "arm" in value:
+        return "arm64" if "64" in value else "armv7"
+    if "64位" in value or "64bit" in value:
+        return "x64"
+    if "32位" in value or "32bit" in value:
+        return "x86"
+    return value
 
 
 def make_package(
