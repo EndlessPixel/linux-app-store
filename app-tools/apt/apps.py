@@ -29,6 +29,7 @@ APT_APPS: dict[str, dict[str, str]] = {
     "gparted": {"name": "GParted", "package": "gparted"},
     "virt-manager": {"name": "Virtual Machine Manager", "package": "virt-manager"},
     "virtualbox": {"name": "VirtualBox", "package": "virtualbox"},
+    "vim": {"name": "Vim", "package": "vim"},
 }
 
 
@@ -182,6 +183,7 @@ TimeshiftAptSource = _source_class("timeshift", "TimeshiftAptSource")
 GpartedAptSource = _source_class("gparted", "GpartedAptSource")
 VirtManagerAptSource = _source_class("virt-manager", "VirtManagerAptSource")
 VirtualBoxAptSource = _source_class("virtualbox", "VirtualBoxAptSource")
+VimAptSource = _source_class("vim", "VimAptSource")
 
 
 if __name__ == "__main__":

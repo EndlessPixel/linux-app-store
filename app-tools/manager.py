@@ -55,6 +55,9 @@ TOOL_DEFS = {
     "unityhub": ("unityhub/get-url.py", "UnityHubCommandSource"),
     "ollama": ("ollama/get-url.py", "OllamaCommandSource"),
     "tailscale": ("tailscale/get-url.py", "TailscaleCommandSource"),
+    "cloudflare-warp": ("cloudflare-warp/get-url.py", "CloudflareWarpCommandSource"),
+    "cloudflare-mesh": ("cloudflare-mesh/get-url.py", "CloudflareMeshCommandSource"),
+    "vim": ("apt/apps.py", "VimAptSource"),
 }
 
 CATALOG_PATH = TOOL_DIR / "apps.json"
