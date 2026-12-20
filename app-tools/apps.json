@@ -466,5 +466,46 @@
     "source_label": "官网",
     "icon": "tailscale/icon.png",
     "color": "#1E87F0"
+  },
+  {
+    "id": "cloudflare-warp",
+    "name": "Cloudflare WARP",
+    "description": "Cloudflare 官方网络客户端，含图形界面",
+    "category": "网络工具",
+    "groups": ["工具", "工作"],
+    "size": "—",
+    "apt_name": "cloudflare-warp",
+    "source": "cloudflare-warp",
+    "source_label": "apt",
+    "conflicts_with": ["cloudflare-mesh"],
+    "icon": "cloudflare-warp/icon.png",
+    "color": "#F3F4F6"
+  },
+  {
+    "id": "cloudflare-mesh",
+    "name": "Cloudflare Mesh",
+    "description": "Cloudflare 官方无界面网络客户端",
+    "category": "网络工具",
+    "groups": ["工具", "工作"],
+    "size": "—",
+    "apt_name": "cloudflare-mesh",
+    "source": "cloudflare-mesh",
+    "source_label": "apt",
+    "conflicts_with": ["cloudflare-warp"],
+    "icon": "cloudflare-mesh/icon.png",
+    "color": "#F48120"
+  },
+  {
+    "id": "vim",
+    "name": "Vim",
+    "description": "高度可定制的终端文本编辑器",
+    "category": "代码工具",
+    "groups": ["代码", "工具"],
+    "size": "—",
+    "apt_name": "vim",
+    "source": "vim",
+    "source_label": "apt",
+    "icon": "apt/icons/vim.png",
+    "color": "#F3F4F6"
   }
 ]
