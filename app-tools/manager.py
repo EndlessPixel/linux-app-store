@@ -22,6 +22,7 @@ TOOL_DEFS = {
     "axolotl": ("axolotl/get-url.py", "AxolotlPackageSource"),
     "curseforge": ("curseforge/get-url.py", "CurseForgePackageSource"),
     "cursor": ("cursor/get-url.py", "CursorPackageSource"),
+    "discord": ("discord/get-url.py", "DiscordPackageSource"),
     "modrinth": ("modrinth/get-url.py", "ModrinthPackageSource"),
     "dockerdesktop": ("docker-desktop/get-url.py", "DockerDesktopPackageSource"),
     "codebuddy": ("codebuddy/get-url.py", "CodeBuddyPackageSource"),

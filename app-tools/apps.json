@@ -178,5 +178,17 @@
     "source": "modrinth",
     "icon": "modrinth/icon.png",
     "color": "#1BD96A"
+  },
+  {
+    "id": "discord",
+    "name": "Discord",
+    "description": "社区语音、视频与文字聊天平台",
+    "category": "社交通讯",
+    "groups": ["社交"],
+    "size": "4 MB",
+    "apt_name": "discord",
+    "source": "discord",
+    "icon": "discord/icon.png",
+    "color": "#5865F2"
   }
 ]
