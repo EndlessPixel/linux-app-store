@@ -174,6 +174,27 @@ def main(page: ft.Page) -> None:
         actions=[close_button],
     )
 
+    loading_count = ft.Text("已完成 0/0 个软件包", size=13, color=TEXT_SECONDARY)
+    loading_bar = ft.ProgressBar(value=0, color=ACCENT, bgcolor="#E8ECF5")
+    loading_dialog = ft.AlertDialog(
+        modal=True,
+        open=False,
+        title=ft.Text("正在获取最新软件包信息", size=18, weight=ft.FontWeight.W_600),
+        content=ft.Container(
+            width=360,
+            content=ft.Column(
+                controls=[loading_count, loading_bar],
+                spacing=12,
+                tight=True,
+            ),
+        ),
+    )
+
+    def set_loading_progress(completed: int, total: int) -> None:
+        loading_bar.value = completed / total if total else 1
+        loading_count.value = f"已完成 {completed}/{total} 个软件包"
+        page.update()
+
     def append_log(session: InstallSession, line: str) -> None:
         session.log_lines.append(line)
         log_text.value = "\n".join(session.log_lines)
@@ -586,9 +607,21 @@ def main(page: ft.Page) -> None:
             for app in app_items
             if app.get("source")
         ]
-        for finished in asyncio.as_completed(pending):
-            app, package, message = await finished
-            apply_result(app, package, message)
+        total = len(pending)
+        completed = 0
+        if total:
+            loading_dialog.open = True
+            set_loading_progress(0, total)
+
+        try:
+            for finished in asyncio.as_completed(pending):
+                app, package, message = await finished
+                apply_result(app, package, message)
+                completed += 1
+                set_loading_progress(completed, total)
+        finally:
+            loading_dialog.open = False
+            page.update()
 
     def build_detail(app: dict) -> ft.Column:
         app_id = app["id"]
@@ -968,7 +1001,11 @@ def main(page: ft.Page) -> None:
         )
     )
     page.overlay.append(install_dialog)
+    page.overlay.append(loading_dialog)
     render_apps()
+    loading_total = sum(1 for app in app_items if app.get("source"))
+    loading_dialog.open = loading_total > 0
+    set_loading_progress(0, loading_total)
     page.run_task(refresh_installed_state)
     page.run_task(load_sources)
 
