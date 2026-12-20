@@ -22,6 +22,7 @@ TOOL_DEFS = {
     "codebuddy": ("codebuddy/get-url.py", "CodeBuddyPackageSource"),
     "gopeed": ("gopeed/get-url.py", "GopeedPackageSource"),
     "qq": ("qq/get-url.py", "QQPackageSource"),
+    "rustdesk": ("rustdesk/get-url.py", "RustDeskPackageSource"),
     "steam": ("steam/get-url.py", "SteamPackageSource"),
     "wechat": ("wechat/get-url.py", "WechatPackageSource"),
     "wps": ("wps/get-url.py", "WPSPackageSource"),

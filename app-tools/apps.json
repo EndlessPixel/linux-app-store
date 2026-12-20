@@ -119,5 +119,16 @@
     "source": "dockerdesktop",
     "icon": "docker-desktop/icon.png",
     "color": "#2496ED"
+  },
+  {
+    "id": "rustdesk",
+    "name": "RustDesk",
+    "description": "开源远程控制软件",
+    "category": "远程控制",
+    "size": "25 MB",
+    "apt_name": "rustdesk",
+    "source": "rustdesk",
+    "icon": "rustdesk/icon.png",
+    "color": "#0EA5E9"
   }
 ]
