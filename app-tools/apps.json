@@ -8,6 +8,7 @@
     "size": "89 MB",
     "apt_name": "qq",
     "source": "qq",
+    "source_label": "官网",
     "icon": "qq/icon.png",
     "color": "#3B82F6"
   },
@@ -20,6 +21,7 @@
     "size": "—",
     "apt_name": "wechat",
     "source": "wechat",
+    "source_label": "官网",
     "icon": "wechat/icon.png",
     "color": "#22C55E"
   },
@@ -32,6 +34,7 @@
     "size": "—",
     "apt_name": "wps-office",
     "source": "wps",
+    "source_label": "官网",
     "icon": "wps/icon.png",
     "color": "#1D6FE0"
   },
@@ -44,6 +47,7 @@
     "size": "20 MB",
     "apt_name": "steam-launcher",
     "source": "steam",
+    "source_label": "官网",
     "icon": "steam/icon.png",
     "color": "#1B2838"
   },
@@ -56,6 +60,7 @@
     "size": "93 MB",
     "apt_name": "axolotl-launcher",
     "source": "axolotl",
+    "source_label": "GitHub",
     "icon": "axolotl/icon.png",
     "color": "#E91E8C"
   },
@@ -68,6 +73,7 @@
     "size": "44 MB",
     "apt_name": "gopeed",
     "source": "gopeed",
+    "source_label": "GitHub",
     "icon": "gopeed/icon.png",
     "color": "#4F46E5"
   },
@@ -80,6 +86,7 @@
     "size": "157 MB",
     "apt_name": "vutronmusic",
     "source": "vutronmusic",
+    "source_label": "GitHub",
     "icon": "vutronmusic/icon.png",
     "color": "#EF4444"
   },
@@ -92,6 +99,7 @@
     "size": "242 MB",
     "apt_name": "codebuddy-cn",
     "source": "codebuddy",
+    "source_label": "官网",
     "icon": "codebuddy/icon.png",
     "color": "#4F46E5"
   },
@@ -104,6 +112,7 @@
     "size": "391 MB",
     "apt_name": "trae-cn",
     "source": "trae",
+    "source_label": "官网",
     "icon": "trae/icon.png",
     "color": "#00E5A0"
   },
@@ -116,6 +125,7 @@
     "size": "251 MB",
     "apt_name": "code",
     "source": "vscode",
+    "source_label": "官网",
     "icon": "vscode/icon.png",
     "color": "#007ACC"
   },
@@ -128,6 +138,7 @@
     "size": "482 MB",
     "apt_name": "docker-desktop",
     "source": "dockerdesktop",
+    "source_label": "官网",
     "icon": "docker-desktop/icon.png",
     "color": "#2496ED"
   },
@@ -140,6 +151,7 @@
     "size": "25 MB",
     "apt_name": "rustdesk",
     "source": "rustdesk",
+    "source_label": "GitHub",
     "icon": "rustdesk/icon.png",
     "color": "#0EA5E9"
   },
@@ -152,6 +164,7 @@
     "size": "183 MB",
     "apt_name": "cursor",
     "source": "cursor",
+    "source_label": "官网",
     "icon": "cursor/icon.png",
     "color": "#111827"
   },
@@ -164,6 +177,7 @@
     "size": "113 MB",
     "apt_name": "curseforge",
     "source": "curseforge",
+    "source_label": "官网",
     "icon": "curseforge/icon.png",
     "color": "#F16436"
   },
@@ -176,6 +190,7 @@
     "size": "39 MB",
     "apt_name": "modrinth-app",
     "source": "modrinth",
+    "source_label": "GitHub",
     "icon": "modrinth/icon.png",
     "color": "#1BD96A"
   },
@@ -188,6 +203,7 @@
     "size": "4 MB",
     "apt_name": "discord",
     "source": "discord",
+    "source_label": "官网",
     "icon": "discord/icon.png",
     "color": "#5865F2"
   },
@@ -200,6 +216,7 @@
     "size": "123 MB",
     "apt_name": "draw.io",
     "source": "drawio",
+    "source_label": "GitHub",
     "icon": "drawio/icon.png",
     "color": "#FF8C00"
   },
@@ -212,6 +229,7 @@
     "size": "224 MB",
     "apt_name": "siyuan",
     "source": "siyuan",
+    "source_label": "GitHub",
     "icon": "siyuan/icon.png",
     "color": "#D32F2F"
   },
@@ -224,6 +242,7 @@
     "size": "73 MB",
     "apt_name": "figma-linux",
     "source": "figma",
+    "source_label": "GitHub",
     "icon": "figma/icon.png",
     "color": "#2C2C34"
   },
@@ -236,6 +255,7 @@
     "size": "103 MB",
     "apt_name": "obsidian",
     "source": "obsidian",
+    "source_label": "GitHub",
     "icon": "obsidian/icon.png",
     "color": "#7C3AED"
   }

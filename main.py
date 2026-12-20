@@ -853,7 +853,8 @@ def main(page: ft.Page) -> None:
                             info_row("大小", app.get("size", "—")),
                             info_row(
                                 "来源",
-                                f"app-tools/{app['source']}" if app.get("source") else "系统软件源",
+                                app.get("source_label")
+                                or ("官网" if app.get("source") else "系统软件源"),
                             ),
                             info_row("下载地址", app.get("download_url", "")),
                         ],
@@ -987,7 +988,9 @@ def main(page: ft.Page) -> None:
         elif not available:
             meta_text = app.get("source_message") or "暂无可用安装包"
         else:
-            meta_text = f'{app["category"]}  ·  {app["size"]}  ·  {app.get("format", "deb")}'
+            meta_text = (
+                f'{app["category"]}  ·  {app["size"]}  ·  {app.get("source_label", "官网")}'
+            )
 
         info = ft.Column(
             controls=[
