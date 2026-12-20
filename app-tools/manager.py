@@ -52,6 +52,9 @@ TOOL_DEFS = {
     "virtmanager": ("apt/apps.py", "VirtManagerAptSource"),
     "kubectl": ("apt/apps.py", "KubectlAptSource"),
     "virtualbox": ("apt/apps.py", "VirtualBoxAptSource"),
+    "unityhub": ("unityhub/get-url.py", "UnityHubCommandSource"),
+    "ollama": ("ollama/get-url.py", "OllamaCommandSource"),
+    "tailscale": ("tailscale/get-url.py", "TailscaleCommandSource"),
 }
 
 CATALOG_PATH = TOOL_DIR / "apps.json"
@@ -311,4 +314,36 @@ async def scan_installed_packages(tool_ids: Iterable[str]) -> dict[str, str]:
             if package_name in system_packages:
                 result[tool_id] = system_packages[package_name]
                 break
+    return result
+
+
+async def scan_installed_commands(tool_ids: Iterable[str]) -> dict[str, str]:
+    result: dict[str, str] = {}
+    for tool_id in tool_ids:
+        try:
+            source = await asyncio.to_thread(_load_source, tool_id)
+        except Exception:
+            continue
+
+        command = getattr(source, "CHECK_COMMAND", "")
+        if not command:
+            continue
+
+        try:
+            process = await asyncio.create_subprocess_exec(
+                "/bin/sh",
+                "-c",
+                command,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            stdout, _ = await process.communicate()
+        except OSError:
+            continue
+
+        if process.returncode != 0:
+            continue
+        version = stdout.decode("utf-8", errors="replace").strip()
+        if version:
+            result[tool_id] = version.splitlines()[0]
     return result
