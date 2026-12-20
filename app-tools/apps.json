@@ -9,7 +9,7 @@
     "apt_name": "qq",
     "source": "qq",
     "source_label": "官网",
-    "icon": "qq/icon.png",
+    "icon": "url/qq/icon.png",
     "color": "#3B82F6"
   },
   {
@@ -22,7 +22,7 @@
     "apt_name": "wechat",
     "source": "wechat",
     "source_label": "官网",
-    "icon": "wechat/icon.png",
+    "icon": "url/wechat/icon.png",
     "color": "#22C55E"
   },
   {
@@ -35,7 +35,7 @@
     "apt_name": "wps-office",
     "source": "wps",
     "source_label": "官网",
-    "icon": "wps/icon.png",
+    "icon": "url/wps/icon.png",
     "color": "#1D6FE0"
   },
   {
@@ -48,7 +48,7 @@
     "apt_name": "steam-launcher",
     "source": "steam",
     "source_label": "官网",
-    "icon": "steam/icon.png",
+    "icon": "url/steam/icon.png",
     "color": "#1B2838"
   },
   {
@@ -61,7 +61,7 @@
     "apt_name": "axolotl-launcher",
     "source": "axolotl",
     "source_label": "GitHub",
-    "icon": "axolotl/icon.png",
+    "icon": "url/axolotl/icon.png",
     "color": "#E91E8C"
   },
   {
@@ -74,7 +74,7 @@
     "apt_name": "gopeed",
     "source": "gopeed",
     "source_label": "GitHub",
-    "icon": "gopeed/icon.png",
+    "icon": "url/gopeed/icon.png",
     "color": "#4F46E5"
   },
   {
@@ -87,7 +87,7 @@
     "apt_name": "vutronmusic",
     "source": "vutronmusic",
     "source_label": "GitHub",
-    "icon": "vutronmusic/icon.png",
+    "icon": "url/vutronmusic/icon.png",
     "color": "#EF4444"
   },
   {
@@ -100,7 +100,7 @@
     "apt_name": "codebuddy-cn",
     "source": "codebuddy",
     "source_label": "官网",
-    "icon": "codebuddy/icon.png",
+    "icon": "url/codebuddy/icon.png",
     "color": "#4F46E5"
   },
   {
@@ -113,7 +113,7 @@
     "apt_name": "trae-cn",
     "source": "trae",
     "source_label": "官网",
-    "icon": "trae/icon.png",
+    "icon": "url/trae/icon.png",
     "color": "#00E5A0"
   },
   {
@@ -126,7 +126,7 @@
     "apt_name": "code",
     "source": "vscode",
     "source_label": "官网",
-    "icon": "vscode/icon.png",
+    "icon": "url/vscode/icon.png",
     "color": "#007ACC"
   },
   {
@@ -139,7 +139,7 @@
     "apt_name": "docker-desktop",
     "source": "dockerdesktop",
     "source_label": "官网",
-    "icon": "docker-desktop/icon.png",
+    "icon": "url/docker-desktop/icon.png",
     "color": "#2496ED"
   },
   {
@@ -152,7 +152,7 @@
     "apt_name": "rustdesk",
     "source": "rustdesk",
     "source_label": "GitHub",
-    "icon": "rustdesk/icon.png",
+    "icon": "url/rustdesk/icon.png",
     "color": "#0EA5E9"
   },
   {
@@ -165,7 +165,7 @@
     "apt_name": "cursor",
     "source": "cursor",
     "source_label": "官网",
-    "icon": "cursor/icon.png",
+    "icon": "url/cursor/icon.png",
     "color": "#111827"
   },
   {
@@ -178,7 +178,7 @@
     "apt_name": "curseforge",
     "source": "curseforge",
     "source_label": "官网",
-    "icon": "curseforge/icon.png",
+    "icon": "url/curseforge/icon.png",
     "color": "#F16436"
   },
   {
@@ -191,7 +191,7 @@
     "apt_name": "modrinth-app",
     "source": "modrinth",
     "source_label": "GitHub",
-    "icon": "modrinth/icon.png",
+    "icon": "url/modrinth/icon.png",
     "color": "#1BD96A"
   },
   {
@@ -204,7 +204,7 @@
     "apt_name": "discord",
     "source": "discord",
     "source_label": "官网",
-    "icon": "discord/icon.png",
+    "icon": "url/discord/icon.png",
     "color": "#5865F2"
   },
   {
@@ -217,7 +217,7 @@
     "apt_name": "draw.io",
     "source": "drawio",
     "source_label": "GitHub",
-    "icon": "drawio/icon.png",
+    "icon": "url/drawio/icon.png",
     "color": "#FF8C00"
   },
   {
@@ -230,7 +230,7 @@
     "apt_name": "siyuan",
     "source": "siyuan",
     "source_label": "GitHub",
-    "icon": "siyuan/icon.png",
+    "icon": "url/siyuan/icon.png",
     "color": "#D32F2F"
   },
   {
@@ -243,7 +243,7 @@
     "apt_name": "figma-linux",
     "source": "figma",
     "source_label": "GitHub",
-    "icon": "figma/icon.png",
+    "icon": "url/figma/icon.png",
     "color": "#2C2C34"
   },
   {
@@ -256,7 +256,7 @@
     "apt_name": "obsidian",
     "source": "obsidian",
     "source_label": "GitHub",
-    "icon": "obsidian/icon.png",
+    "icon": "url/obsidian/icon.png",
     "color": "#7C3AED"
   },
   {
@@ -412,7 +412,7 @@
     "apt_name": "kubectl",
     "source": "kubectl",
     "source_label": "apt",
-    "icon": "kubectl/icon.png",
+    "icon": "commands/kubectl/icon.png",
     "color": "#326CE5"
   },
   {
@@ -438,7 +438,7 @@
     "apt_name": "unityhub",
     "source": "unityhub",
     "source_label": "apt",
-    "icon": "unityhub/icon.png",
+    "icon": "commands/unityhub/icon.png",
     "color": "#F3F4F6"
   },
   {
@@ -451,7 +451,7 @@
     "apt_name": "ollama",
     "source": "ollama",
     "source_label": "官网",
-    "icon": "ollama/icon.png",
+    "icon": "commands/ollama/icon.png",
     "color": "#F3F4F6"
   },
   {
@@ -464,7 +464,7 @@
     "apt_name": "tailscale",
     "source": "tailscale",
     "source_label": "官网",
-    "icon": "tailscale/icon.png",
+    "icon": "commands/tailscale/icon.png",
     "color": "#1E87F0"
   },
   {
@@ -478,7 +478,7 @@
     "source": "cloudflare-warp",
     "source_label": "apt",
     "conflicts_with": ["cloudflare-mesh"],
-    "icon": "cloudflare-warp/icon.png",
+    "icon": "commands/cloudflare-warp/icon.png",
     "color": "#F3F4F6"
   },
   {
@@ -492,7 +492,7 @@
     "source": "cloudflare-mesh",
     "source_label": "apt",
     "conflicts_with": ["cloudflare-warp"],
-    "icon": "cloudflare-mesh/icon.png",
+    "icon": "commands/cloudflare-mesh/icon.png",
     "color": "#F48120"
   },
   {
@@ -519,7 +519,7 @@
     "apt_name": "python3-pip",
     "source": "python-dev",
     "source_label": "apt",
-    "icon": "python-dev/icon.png",
+    "icon": "toolchains/python-dev/icon.png",
     "color": "#F3F4F6"
   },
   {
@@ -533,7 +533,7 @@
     "apt_name": "build-essential",
     "source": "cpp-dev",
     "source_label": "apt",
-    "icon": "cpp-dev/icon.png",
+    "icon": "toolchains/cpp-dev/icon.png",
     "color": "#F3F4F6"
   },
   {
@@ -547,7 +547,7 @@
     "apt_name": "openjdk-21-jdk",
     "source": "java-dev",
     "source_label": "apt",
-    "icon": "java-dev/icon.png",
+    "icon": "toolchains/java-dev/icon.png",
     "color": "#F3F4F6"
   },
   {
@@ -561,7 +561,7 @@
     "apt_name": "golang-go",
     "source": "go-dev",
     "source_label": "apt",
-    "icon": "go-dev/icon.png",
+    "icon": "toolchains/go-dev/icon.png",
     "color": "#F3F4F6"
   },
   {
@@ -575,7 +575,7 @@
     "apt_name": "php-cli",
     "source": "php-dev",
     "source_label": "apt",
-    "icon": "php-dev/icon.png",
+    "icon": "toolchains/php-dev/icon.png",
     "color": "#F3F4F6"
   },
   {
@@ -589,7 +589,7 @@
     "apt_name": "nvm",
     "source": "node-nvm",
     "source_label": "GitHub",
-    "icon": "node-nvm/icon.png",
+    "icon": "commands/node-nvm/icon.png",
     "color": "#F3F4F6"
   },
   {
@@ -603,7 +603,7 @@
     "apt_name": "rustc",
     "source": "rust-dev",
     "source_label": "apt",
-    "icon": "rust-dev/icon.png",
+    "icon": "toolchains/rust-dev/icon.png",
     "color": "#F3F4F6"
   },
   {
@@ -617,7 +617,7 @@
     "apt_name": "git",
     "source": "other-dev",
     "source_label": "apt",
-    "icon": "other-dev/icon.png",
+    "icon": "toolchains/other-dev/icon.png",
     "color": "#F3F4F6"
   }
 ]
