@@ -58,6 +58,14 @@ TOOL_DEFS = {
     "cloudflare-warp": ("cloudflare-warp/get-url.py", "CloudflareWarpCommandSource"),
     "cloudflare-mesh": ("cloudflare-mesh/get-url.py", "CloudflareMeshCommandSource"),
     "vim": ("apt/apps.py", "VimAptSource"),
+    "python-dev": ("python-dev/get-url.py", "PythonDevSource"),
+    "cpp-dev": ("cpp-dev/get-url.py", "CppDevSource"),
+    "java-dev": ("java-dev/get-url.py", "JavaDevSource"),
+    "go-dev": ("go-dev/get-url.py", "GoDevSource"),
+    "php-dev": ("php-dev/get-url.py", "PhpDevSource"),
+    "rust-dev": ("rust-dev/get-url.py", "RustDevSource"),
+    "node-nvm": ("node-nvm/get-url.py", "NodeNvmSource"),
+    "other-dev": ("other-dev/get-url.py", "OtherDevSource"),
 }
 
 CATALOG_PATH = TOOL_DIR / "apps.json"
@@ -116,6 +124,7 @@ def load_app_catalog() -> list[dict[str, Any]]:
                 "source": item["source"],
                 "source_label": item.get("source_label") or "官网",
                 "conflicts_with": item.get("conflicts_with") or [],
+                "programming_group": item.get("programming_group") or "",
                 "icon": item.get("icon", "APPS"),
                 "color": item.get("color", "#3B82F6"),
                 "version": "…",

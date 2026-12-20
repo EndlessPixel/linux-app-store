@@ -18,6 +18,7 @@ class CommandPackageSource:
     UNINSTALL_COMMAND = ""
     CHECK_COMMAND = ""
     VERSION_COMMAND = ""
+    RUN_AS_USER = False
     SOURCE_MESSAGE = "使用官方安装命令"
 
     def __init__(self, timeout: float = 20.0) -> None:
@@ -63,6 +64,7 @@ class CommandPackageSource:
                 "install_command": self.INSTALL_COMMAND,
                 "uninstall_command": self.UNINSTALL_COMMAND,
                 "check_command": self.CHECK_COMMAND,
+                "run_as_user": "1" if self.RUN_AS_USER else "0",
                 "source_message": self.SOURCE_MESSAGE,
             }
         )

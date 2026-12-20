@@ -751,7 +751,10 @@ def main(page: ft.Page) -> None:
     async def real_uninstall(session: InstallSession) -> None:
         command_text = session.app.get("uninstall_command") or ""
         if command_text:
-            command = ["pkexec", "sh", "-c", command_text]
+            if session.app.get("run_as_user"):
+                command = ["sh", "-c", command_text]
+            else:
+                command = ["pkexec", "sh", "-c", command_text]
             display = command_text
             label = "卸载命令"
         else:
@@ -830,7 +833,10 @@ def main(page: ft.Page) -> None:
     async def real_install(session: InstallSession) -> None:
         command_text = session.app.get("install_command") or ""
         if command_text:
-            command = ["pkexec", "sh", "-c", command_text]
+            if session.app.get("run_as_user"):
+                command = ["sh", "-c", command_text]
+            else:
+                command = ["pkexec", "sh", "-c", command_text]
             display = command_text
             label = "安装命令"
         elif session.temp_path:
@@ -949,11 +955,15 @@ def main(page: ft.Page) -> None:
             )
             return
 
-        message = (
-            f"确认后将通过 pkexec 运行官方{action}命令。"
-            if app.get("install_command")
-            else f"确认后将通过 pkexec 调用 apt-get 完成{action}。"
-        )
+        if app.get("install_command"):
+            prefix = (
+                "确认后将运行官方"
+                if app.get("run_as_user")
+                else "确认后将通过 pkexec 运行官方"
+            )
+            message = f"{prefix}{action}命令。"
+        else:
+            message = f"确认后将通过 pkexec 调用 apt-get 完成{action}。"
         ask_confirm(
             f"确认{action} {app['name']}？",
             message,
@@ -998,11 +1008,14 @@ def main(page: ft.Page) -> None:
         session.task = asyncio.create_task(run_install(session))
 
     def request_uninstall(app: dict, button: ft.Button) -> None:
-        message = (
-            "确认后将通过 pkexec 运行官方卸载命令。"
-            if app.get("uninstall_command")
-            else "确认后将通过 pkexec 调用 apt-get remove 卸载该软件。"
-        )
+        if app.get("uninstall_command"):
+            message = (
+                "确认后将运行官方卸载命令。"
+                if app.get("run_as_user")
+                else "确认后将通过 pkexec 运行官方卸载命令。"
+            )
+        else:
+            message = "确认后将通过 pkexec 调用 apt-get remove 卸载该软件。"
         ask_confirm(
             f"确认卸载 {app['name']}？",
             message,
@@ -1086,7 +1099,12 @@ def main(page: ft.Page) -> None:
                         "source_message": package.get("source_message") or "",
                     }
                 )
-                for key in ("install_command", "uninstall_command", "check_command"):
+                for key in (
+                    "install_command",
+                    "uninstall_command",
+                    "check_command",
+                    "run_as_user",
+                ):
                     app[key] = package.get(key, "")
 
             render_apps(search_field.value)
