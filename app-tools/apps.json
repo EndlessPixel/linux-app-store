@@ -190,5 +190,53 @@
     "source": "discord",
     "icon": "discord/icon.png",
     "color": "#5865F2"
+  },
+  {
+    "id": "drawio",
+    "name": "draw.io",
+    "description": "在线流程图与图表绘制工具",
+    "category": "办公协作",
+    "groups": ["工作", "工具"],
+    "size": "123 MB",
+    "apt_name": "draw.io",
+    "source": "drawio",
+    "icon": "drawio/icon.png",
+    "color": "#FF8C00"
+  },
+  {
+    "id": "siyuan",
+    "name": "思源笔记",
+    "description": "本地优先的双向链接笔记工具",
+    "category": "办公协作",
+    "groups": ["工作"],
+    "size": "224 MB",
+    "apt_name": "siyuan",
+    "source": "siyuan",
+    "icon": "siyuan/icon.png",
+    "color": "#D32F2F"
+  },
+  {
+    "id": "figma",
+    "name": "Figma",
+    "description": "协作式界面设计工具",
+    "category": "设计工具",
+    "groups": ["工作"],
+    "size": "73 MB",
+    "apt_name": "figma-linux",
+    "source": "figma",
+    "icon": "figma/icon.png",
+    "color": "#2C2C34"
+  },
+  {
+    "id": "obsidian",
+    "name": "Obsidian",
+    "description": "基于本地 Markdown 的知识管理工具",
+    "category": "办公协作",
+    "groups": ["工作"],
+    "size": "103 MB",
+    "apt_name": "obsidian",
+    "source": "obsidian",
+    "icon": "obsidian/icon.png",
+    "color": "#7C3AED"
   }
 ]
