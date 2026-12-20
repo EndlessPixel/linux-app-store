@@ -31,7 +31,27 @@ TEXT_SECONDARY = "#6B7280"
 TEXT_MUTED = "#9CA3AF"
 SURFACE = "#FFFFFF"
 BACKGROUND = "#F7F8FC"
-CATEGORY_ORDER = ("全部", "AI", "社交", "工作", "代码", "游戏", "影音", "工具")
+CATEGORY_ORDER = (
+    "全部",
+    "AI",
+    "社交",
+    "工作",
+    "代码",
+    "编程专区",
+    "游戏",
+    "影音",
+    "工具",
+)
+PROGRAMMING_GROUPS = (
+    "Python",
+    "C/C++",
+    "Java",
+    "Go",
+    "PHP",
+    "Node",
+    "Rust",
+    "其他",
+)
 
 
 class Phase(enum.Enum):
@@ -83,6 +103,9 @@ def main(page: ft.Page) -> None:
     uninstall_buttons: dict[str, list[ft.Button]] = {}
     category_buttons: dict[str, ft.Button] = {}
     selected_category = "全部"
+    selected_programming_group = "Python"
+    programming_buttons: dict[str, ft.Button] = {}
+    programming_bar: ft.Container | None = None
     hide_apt = False
     hide_apt_button: ft.Button | None = None
     refresh_button: ft.Button | None = None
@@ -195,6 +218,48 @@ def main(page: ft.Page) -> None:
         scroll=ft.ScrollMode.AUTO,
     )
 
+    def update_programming_buttons() -> None:
+        for name, button in programming_buttons.items():
+            active = name == selected_programming_group
+            button.content = ft.Text(
+                name,
+                size=12,
+                color=ACCENT if active else TEXT_SECONDARY,
+                weight=ft.FontWeight.W_600 if active else ft.FontWeight.NORMAL,
+                no_wrap=True,
+            )
+            button.bgcolor = "#EEF2FF" if active else "#F3F4F6"
+            button.color = ACCENT if active else TEXT_SECONDARY
+        if programming_bar is not None:
+            programming_bar.visible = selected_category == "编程专区"
+
+    def select_programming_group(name: str) -> None:
+        nonlocal selected_programming_group
+        selected_programming_group = name
+        update_programming_buttons()
+        render_apps(search_field.value)
+
+    def build_programming_bar() -> ft.Container:
+        controls = []
+        for name in PROGRAMMING_GROUPS:
+            button = ft.Button(
+                content=ft.Text(name, size=12, color=TEXT_SECONDARY, no_wrap=True),
+                bgcolor="#F3F4F6",
+                color=TEXT_SECONDARY,
+                width=92,
+                height=34,
+                elevation=0,
+                on_click=lambda event, group=name: select_programming_group(group),
+            )
+            programming_buttons[name] = button
+            controls.append(button)
+        update_programming_buttons()
+        return ft.Container(
+            content=ft.Row(controls=controls, spacing=8, wrap=True),
+            padding=ft.Padding(28, 12, 28, 0),
+            visible=False,
+        )
+
     def update_category_buttons() -> None:
         for name, button in category_buttons.items():
             active = name == selected_category
@@ -211,6 +276,7 @@ def main(page: ft.Page) -> None:
         nonlocal selected_category
         selected_category = name
         update_category_buttons()
+        update_programming_buttons()
         render_apps(search_field.value)
 
     def update_hide_apt_button() -> None:
@@ -296,6 +362,7 @@ def main(page: ft.Page) -> None:
         )
 
     category_sidebar = build_category_sidebar()
+    programming_bar = build_programming_bar()
     list_panel = ft.Container(expand=True)
     detail_panel = ft.Container(expand=True, visible=False, bgcolor=BACKGROUND)
     current_detail_app: dict[str, Any] | None = None
@@ -1562,6 +1629,10 @@ def main(page: ft.Page) -> None:
             app
             for app in app_items
             if (selected_category == "全部" or selected_category in app.get("groups", []))
+            and (
+                selected_category != "编程专区"
+                or app.get("programming_group") == selected_programming_group
+            )
             and not (hide_apt and app.get("source_label") == "apt")
             and (
                 not keyword
@@ -1612,6 +1683,7 @@ def main(page: ft.Page) -> None:
             ft.Container(width=1, bgcolor="#EDF0F4"),
             ft.Column(
                 controls=[
+                    programming_bar,
                     ft.Container(
                         content=search_field,
                         padding=ft.Padding(28, 24, 28, 12),
