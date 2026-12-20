@@ -115,6 +115,7 @@ def load_app_catalog() -> list[dict[str, Any]]:
                 "apt_name": item["apt_name"],
                 "source": item["source"],
                 "source_label": item.get("source_label") or "官网",
+                "conflicts_with": item.get("conflicts_with") or [],
                 "icon": item.get("icon", "APPS"),
                 "color": item.get("color", "#3B82F6"),
                 "version": "…",

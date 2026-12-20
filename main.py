@@ -66,6 +66,7 @@ class InstallSession:
     is_uninstall: bool = False
     step_labels: tuple[str, ...] = STEP_LABELS
     error_message: str = ""
+    conflicts: list[dict] = field(default_factory=list)
     buttons: list[ft.Button] = field(default_factory=list)
 
 
@@ -101,6 +102,18 @@ def main(page: ft.Page) -> None:
         if app.get("loading") or not app.get("available", True):
             return False
         return is_version_older(installed, latest)
+
+    def conflicting_apps(app: dict) -> list[dict]:
+        result: list[dict] = []
+        for conflict_id in app.get("conflicts_with") or []:
+            if conflict_id not in installed_names:
+                continue
+            conflict = next(
+                (item for item in app_items if item["id"] == conflict_id), None
+            )
+            if conflict is not None:
+                result.append(conflict)
+        return result
 
     def build_icon_control(app: dict, size: int) -> ft.Control:
         icon_bytes = app.get("icon")
@@ -824,6 +837,19 @@ def main(page: ft.Page) -> None:
             )
             await resolve_package(session)
 
+            if session.conflicts and not session.is_uninstall:
+                names = "、".join(item["name"] for item in session.conflicts)
+                append_log(session, f"检测到互斥软件，将先卸载：{names}")
+                set_phase(session, Phase.RESOLVING, "正在卸载冲突软件…")
+                for conflict in session.conflicts:
+                    conflict_session = InstallSession(
+                        app=conflict,
+                        button=session.button,
+                        is_uninstall=True,
+                    )
+                    await real_uninstall(conflict_session)
+                await refresh_installed_state()
+
             if session.is_uninstall:
                 set_phase(session, Phase.INSTALLING, "正在卸载，请稍候…")
                 await real_uninstall(session)
@@ -873,11 +899,16 @@ def main(page: ft.Page) -> None:
 
     def request_install(app: dict, button: ft.Button, update: bool = False) -> None:
         action = "更新" if update else "安装"
-        message = (
-            f"确认后将通过 pkexec 运行官方{action}命令。"
-            if app.get("install_command")
-            else f"确认后将通过 pkexec 调用 apt-get 完成{action}。"
-        )
+        conflicts = conflicting_apps(app)
+        if conflicts:
+            names = "、".join(item["name"] for item in conflicts)
+            message = f"检测到已安装互斥软件：{names}。确认后将先卸载它们，再{action}{app['name']}。"
+        else:
+            message = (
+                f"确认后将通过 pkexec 运行官方{action}命令。"
+                if app.get("install_command")
+                else f"确认后将通过 pkexec 调用 apt-get 完成{action}。"
+            )
         ask_confirm(
             f"确认{action} {app['name']}？",
             message,
@@ -902,6 +933,7 @@ def main(page: ft.Page) -> None:
         session.skip_download = bool(app.get("install_command")) or not app.get(
             "download_url"
         )
+        session.conflicts = conflicting_apps(app)
         session.is_update = update
         current_session = session
         installing_names.add(app_id)
