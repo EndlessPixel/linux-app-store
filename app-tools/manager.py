@@ -86,6 +86,7 @@ def load_app_catalog() -> list[dict[str, Any]]:
                 "name": item["name"],
                 "description": item["description"],
                 "category": item["category"],
+                "groups": item.get("groups") or [],
                 "size": item.get("size", "—"),
                 "apt_name": item["apt_name"],
                 "source": item["source"],

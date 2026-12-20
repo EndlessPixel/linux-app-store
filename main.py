@@ -30,6 +30,7 @@ TEXT_SECONDARY = "#6B7280"
 TEXT_MUTED = "#9CA3AF"
 SURFACE = "#FFFFFF"
 BACKGROUND = "#F7F8FC"
+CATEGORY_ORDER = ("全部", "AI", "社交", "工作", "代码", "游戏", "影音", "工具")
 
 
 class Phase(enum.Enum):
@@ -74,6 +75,8 @@ def main(page: ft.Page) -> None:
     installed_versions: dict[str, str] = {}
     installing_names: set[str] = set()
     install_buttons: dict[str, list[ft.Button]] = {}
+    category_buttons: dict[str, ft.Button] = {}
+    selected_category = "全部"
     app_items: list[dict[str, Any]] = [dict(app) for app in load_app_catalog()]
     for app in app_items:
         icon_path = TOOLS_DIR / app["icon"]
@@ -121,6 +124,61 @@ def main(page: ft.Page) -> None:
         padding=ft.Padding(0, 0, 0, 0),
         scroll=ft.ScrollMode.AUTO,
     )
+
+    def update_category_buttons() -> None:
+        for name, button in category_buttons.items():
+            active = name == selected_category
+            button.content = ft.Text(
+                name,
+                size=13,
+                color=ACCENT if active else TEXT_SECONDARY,
+                weight=ft.FontWeight.W_600 if active else ft.FontWeight.NORMAL,
+            )
+            button.bgcolor = "#EEF2FF" if active else "#F3F4F6"
+            button.color = ACCENT if active else TEXT_SECONDARY
+
+    def select_category(name: str) -> None:
+        nonlocal selected_category
+        selected_category = name
+        update_category_buttons()
+        render_apps(search_field.value)
+
+    def build_category_sidebar() -> ft.Container:
+        groups = ["全部"]
+        groups.extend(
+            group
+            for group in CATEGORY_ORDER
+            if group != "全部"
+            and any(group in app.get("groups", []) for app in app_items)
+        )
+
+        controls: list[ft.Control] = []
+        for name in groups:
+            button = ft.Button(
+                content=ft.Text(name, size=13, color=TEXT_SECONDARY),
+                bgcolor="#F3F4F6",
+                color=TEXT_SECONDARY,
+                width=104,
+                height=36,
+                elevation=0,
+                on_click=lambda event, category=name: select_category(category),
+            )
+            category_buttons[name] = button
+            controls.append(button)
+
+        update_category_buttons()
+        return ft.Container(
+            content=ft.Column(
+                controls=controls,
+                spacing=8,
+                scroll=ft.ScrollMode.AUTO,
+            ),
+            width=140,
+            bgcolor=SURFACE,
+            padding=ft.Padding(14, 20, 14, 20),
+        )
+
+    category_sidebar = build_category_sidebar()
     list_panel = ft.Container(expand=True)
     detail_panel = ft.Container(expand=True, visible=False, bgcolor=BACKGROUND)
     current_detail_app: dict[str, Any] | None = None
@@ -925,11 +983,15 @@ def main(page: ft.Page) -> None:
         matched = [
             app
             for app in app_items
-            if not keyword
-            or keyword in app["name"].casefold()
-            or keyword in app["description"].casefold()
-            or keyword in app["category"].casefold()
-            or keyword in str(app.get("version", "")).casefold()
+            if (selected_category == "全部" or selected_category in app.get("groups", []))
+            and (
+                not keyword
+                or keyword in app["name"].casefold()
+                or keyword in app["description"].casefold()
+                or keyword in app["category"].casefold()
+                or keyword in " ".join(app.get("groups", [])).casefold()
+                or keyword in str(app.get("version", "")).casefold()
+            )
         ]
 
         apps_view.controls.clear()
@@ -965,33 +1027,41 @@ def main(page: ft.Page) -> None:
 
     search_field.on_change = on_search_change
 
-    list_panel.content = ft.Column(
+    list_panel.content = ft.Row(
         controls=[
-            ft.Container(
-                content=search_field,
-                padding=ft.Padding(28, 24, 28, 12),
-            ),
-            ft.Container(
-                content=ft.Column(
-                    controls=[
-                        ft.Text(
-                            "发现应用",
-                            size=20,
-                            weight=ft.FontWeight.W_600,
-                            color=TEXT_PRIMARY,
-                        ),
-                        ft.Container(
-                            content=apps_view,
-                            bgcolor=SURFACE,
-                            border_radius=18,
-                            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+            category_sidebar,
+            ft.Container(width=1, bgcolor="#EDF0F4"),
+            ft.Column(
+                controls=[
+                    ft.Container(
+                        content=search_field,
+                        padding=ft.Padding(28, 24, 28, 12),
+                    ),
+                    ft.Container(
+                        content=ft.Column(
+                            controls=[
+                                ft.Text(
+                                    "发现应用",
+                                    size=20,
+                                    weight=ft.FontWeight.W_600,
+                                    color=TEXT_PRIMARY,
+                                ),
+                                ft.Container(
+                                    content=apps_view,
+                                    bgcolor=SURFACE,
+                                    border_radius=18,
+                                    clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+                                    expand=True,
+                                ),
+                            ],
+                            spacing=14,
                             expand=True,
                         ),
-                    ],
-                    spacing=14,
-                    expand=True,
-                ),
-                padding=ft.Padding(28, 8, 28, 24),
+                        padding=ft.Padding(28, 8, 28, 24),
+                        expand=True,
+                    ),
+                ],
+                spacing=0,
                 expand=True,
             ),
         ],
