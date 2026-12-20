@@ -857,5 +857,47 @@
     "source_label": "apt",
     "icon": "apt/icons/other.png",
     "color": "#F3F4F6"
+  },
+  {
+    "id": "zulu17",
+    "name": "Azul Zulu JDK 17",
+    "description": "Azul Zulu OpenJDK 17 长期支持版",
+    "category": "编程专区",
+    "groups": ["编程专区"],
+    "programming_group": "Java",
+    "size": "—",
+    "apt_name": "zulu-17",
+    "source": "zulu17",
+    "source_label": "官网",
+    "icon": "url/zulu-jdk17/icon.png",
+    "color": "#F3F4F6"
+  },
+  {
+    "id": "zulu21",
+    "name": "Azul Zulu JDK 21 LTS",
+    "description": "Azul Zulu OpenJDK 21 长期支持版",
+    "category": "编程专区",
+    "groups": ["编程专区"],
+    "programming_group": "Java",
+    "size": "—",
+    "apt_name": "zulu-21",
+    "source": "zulu21",
+    "source_label": "官网",
+    "icon": "url/zulu-jdk21/icon.png",
+    "color": "#F3F4F6"
+  },
+  {
+    "id": "zulu27",
+    "name": "Azul Zulu JDK 27",
+    "description": "Azul Zulu OpenJDK 27 最新版本",
+    "category": "编程专区",
+    "groups": ["编程专区"],
+    "programming_group": "Java",
+    "size": "—",
+    "apt_name": "zulu-27",
+    "source": "zulu27",
+    "source_label": "官网",
+    "icon": "url/zulu-jdk27/icon.png",
+    "color": "#F3F4F6"
   }
 ]

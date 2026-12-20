@@ -83,6 +83,9 @@ TOOL_DEFS = {
     "jq": ("apt/apps.py", "JqAptSource"),
     "tree": ("apt/apps.py", "TreeAptSource"),
     "node-nvm": ("commands/node-nvm/install.py", "NodeNvmSource"),
+    "zulu17": ("url/zulu-jdk17/get-url.py", "ZuluJdk17Source"),
+    "zulu21": ("url/zulu-jdk21/get-url.py", "ZuluJdk21Source"),
+    "zulu27": ("url/zulu-jdk27/get-url.py", "ZuluJdk27Source"),
 }
 
 CATALOG_PATH = TOOL_DIR / "apps.json"
