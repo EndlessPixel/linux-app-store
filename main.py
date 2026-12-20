@@ -65,10 +65,6 @@ class InstallSession:
 
 def main(page: ft.Page) -> None:
     page.title = "应用安装器"
-    page.window.width = 900
-    page.window.height = 650
-    page.window.min_width = 720
-    page.window.min_height = 560
     page.padding = 0
     page.bgcolor = BACKGROUND
     page.theme_mode = ft.ThemeMode.LIGHT
