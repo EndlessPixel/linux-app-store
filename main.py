@@ -106,6 +106,29 @@ def main(page: ft.Page) -> None:
             )
         return ft.Icon(ft.Icons.APPS, color=SURFACE, size=size)
 
+    def source_badge(app: dict, size: int = 14) -> ft.Container:
+        label = app.get("source_label") or (
+            "官网" if app.get("source") else "系统软件源"
+        )
+        palette = {
+            "官网": ("#E8F0FF", "#1D4ED8"),
+            "GitHub": ("#E9ECEF", "#24292F"),
+            "apt": ("#FFF3E0", "#B45309"),
+        }
+        background, foreground = palette.get(label, ("#F1F2F5", TEXT_SECONDARY))
+        return ft.Container(
+            content=ft.Text(
+                label,
+                size=size,
+                color=foreground,
+                weight=ft.FontWeight.W_700,
+            ),
+            bgcolor=background,
+            border=ft.Border.all(1, foreground),
+            border_radius=10,
+            padding=ft.Padding(10, 6, 10, 6),
+        )
+
     search_field = ft.TextField(
         expand=True,
         hint_text="输入应用名，如 QQ",
@@ -822,11 +845,18 @@ def main(page: ft.Page) -> None:
                             ),
                             ft.Column(
                                 controls=[
-                                    ft.Text(
-                                        app["name"],
-                                        size=24,
-                                        weight=ft.FontWeight.W_600,
-                                        color=TEXT_PRIMARY,
+                                    ft.Row(
+                                        controls=[
+                                            ft.Text(
+                                                app["name"],
+                                                size=24,
+                                                weight=ft.FontWeight.W_600,
+                                                color=TEXT_PRIMARY,
+                                            ),
+                                            source_badge(app, size=15),
+                                        ],
+                                        spacing=10,
+                                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
                                     ),
                                     ft.Text(version_text, size=13, color=ACCENT),
                                     ft.Text(status_text, size=12, color=TEXT_SECONDARY),
@@ -977,9 +1007,10 @@ def main(page: ft.Page) -> None:
         title_row = ft.Row(
             controls=[
                 ft.Text(name, size=16, weight=ft.FontWeight.W_600, color=TEXT_PRIMARY),
+                source_badge(app, size=13),
                 version_badge,
             ],
-            spacing=10,
+            spacing=8,
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
         )
 
@@ -988,9 +1019,7 @@ def main(page: ft.Page) -> None:
         elif not available:
             meta_text = app.get("source_message") or "暂无可用安装包"
         else:
-            meta_text = (
-                f'{app["category"]}  ·  {app["size"]}  ·  {app.get("source_label", "官网")}'
-            )
+            meta_text = f'{app["category"]}  ·  {app["size"]}'
 
         info = ft.Column(
             controls=[
