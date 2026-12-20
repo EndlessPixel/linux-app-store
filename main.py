@@ -149,6 +149,31 @@ def main(page: ft.Page) -> None:
             padding=ft.Padding(10, 6, 10, 6),
         )
 
+    def conflict_warning(conflicts: list[dict]) -> ft.Container | None:
+        if not conflicts:
+            return None
+        names = "、".join(item["name"] for item in conflicts)
+        return ft.Container(
+            content=ft.Row(
+                controls=[
+                    ft.Icon(ft.Icons.BLOCK, color="#B91C1C", size=18),
+                    ft.Text(
+                        f"与 {names} 互斥，请先卸载后再安装",
+                        size=12,
+                        color="#B91C1C",
+                        weight=ft.FontWeight.W_700,
+                        no_wrap=True,
+                    ),
+                ],
+                spacing=8,
+                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+            ),
+            bgcolor="#FEF2F2",
+            border=ft.Border.all(1, "#FECACA"),
+            border_radius=10,
+            padding=ft.Padding(10, 8, 10, 8),
+        )
+
     search_field = ft.TextField(
         expand=True,
         hint_text="输入应用名，如 QQ",
@@ -349,7 +374,13 @@ def main(page: ft.Page) -> None:
 
     confirm_title = ft.Text("", size=18, weight=ft.FontWeight.W_600)
     confirm_message = ft.Text("", size=13, color=TEXT_SECONDARY)
+    confirm_section_label = ft.Text("执行信息", size=11, color=TEXT_MUTED)
     confirm_detail = ft.Text("", size=11, color=TEXT_PRIMARY, selectable=True)
+    confirm_detail_box = ft.Container(
+        content=confirm_detail,
+        border_radius=10,
+        padding=ft.Padding(10, 8, 10, 8),
+    )
     confirm_cancel_button = ft.Button(
         content="取消",
         bgcolor="#F3F4F6",
@@ -377,8 +408,8 @@ def main(page: ft.Page) -> None:
             content=ft.Column(
                 controls=[
                     confirm_message,
-                    ft.Text("执行信息", size=11, color=TEXT_MUTED),
-                    confirm_detail,
+                    confirm_section_label,
+                    confirm_detail_box,
                 ],
                 spacing=8,
                 tight=True,
@@ -521,12 +552,28 @@ def main(page: ft.Page) -> None:
         message: str,
         detail: str,
         on_confirm: Callable[[], None],
+        warning: bool = False,
     ) -> None:
         nonlocal confirm_action
-        confirm_action = on_confirm
+        confirm_action = None if warning else on_confirm
         confirm_title.value = title
         confirm_message.value = message
+        confirm_message.color = "#B91C1C" if warning else TEXT_SECONDARY
+        confirm_section_label.value = "互斥警告" if warning else "执行信息"
+        confirm_section_label.color = "#B91C1C" if warning else TEXT_MUTED
         confirm_detail.value = detail
+        confirm_detail.color = "#B91C1C" if warning else TEXT_PRIMARY
+        confirm_detail.weight = ft.FontWeight.W_700 if warning else ft.FontWeight.NORMAL
+        confirm_detail_box.bgcolor = "#FEF2F2" if warning else None
+        confirm_detail_box.border = (
+            ft.Border.all(1, "#FECACA") if warning else None
+        )
+        confirm_ok_button.visible = not warning
+        confirm_cancel_button.content = ft.Text(
+            "知道了" if warning else "取消",
+            size=13,
+            color=TEXT_SECONDARY,
+        )
         page.show_dialog(confirm_dialog)
         page.update()
 
@@ -839,16 +886,7 @@ def main(page: ft.Page) -> None:
 
             if session.conflicts and not session.is_uninstall:
                 names = "、".join(item["name"] for item in session.conflicts)
-                append_log(session, f"检测到互斥软件，将先卸载：{names}")
-                set_phase(session, Phase.RESOLVING, "正在卸载冲突软件…")
-                for conflict in session.conflicts:
-                    conflict_session = InstallSession(
-                        app=conflict,
-                        button=session.button,
-                        is_uninstall=True,
-                    )
-                    await real_uninstall(conflict_session)
-                await refresh_installed_state()
+                raise RuntimeError(f"与 {names} 互斥，请先手动卸载后再安装")
 
             if session.is_uninstall:
                 set_phase(session, Phase.INSTALLING, "正在卸载，请稍候…")
@@ -902,13 +940,20 @@ def main(page: ft.Page) -> None:
         conflicts = conflicting_apps(app)
         if conflicts:
             names = "、".join(item["name"] for item in conflicts)
-            message = f"检测到已安装互斥软件：{names}。确认后将先卸载它们，再{action}{app['name']}。"
-        else:
-            message = (
-                f"确认后将通过 pkexec 运行官方{action}命令。"
-                if app.get("install_command")
-                else f"确认后将通过 pkexec 调用 apt-get 完成{action}。"
+            ask_confirm(
+                f"无法{action} {app['name']}",
+                f"检测到已安装互斥软件：{names}。请先卸载后再继续。",
+                f"互斥软件：{names}\n目标软件：{app['name']}",
+                lambda: None,
+                warning=True,
             )
+            return
+
+        message = (
+            f"确认后将通过 pkexec 运行官方{action}命令。"
+            if app.get("install_command")
+            else f"确认后将通过 pkexec 调用 apt-get 完成{action}。"
+        )
         ask_confirm(
             f"确认{action} {app['name']}？",
             message,
@@ -1110,7 +1155,15 @@ def main(page: ft.Page) -> None:
         update = needs_update(app)
         loading = app.get("loading", False)
         available = app.get("available", True)
-        can_install = available and not loading and not installing and (update or not installed)
+        conflicts = conflicting_apps(app)
+        conflict_names = "、".join(item["name"] for item in conflicts)
+        can_install = (
+            available
+            and not loading
+            and not installing
+            and not conflicts
+            and (update or not installed)
+        )
 
         if installing:
             button_text, button_bg, button_color = (
@@ -1120,6 +1173,8 @@ def main(page: ft.Page) -> None:
                 if updating
                 else ("安装中", "#EEF2FF", ACCENT)
             )
+        elif conflicts:
+            button_text, button_bg, button_color = "互斥", "#FEF2F2", "#B91C1C"
         elif update:
             button_text, button_bg, button_color = "更新", ACCENT, SURFACE
         elif installed:
@@ -1139,6 +1194,11 @@ def main(page: ft.Page) -> None:
             height=40,
             elevation=0,
             disabled=not can_install,
+            tooltip=(
+                f"与 {conflict_names} 互斥，请先卸载后再安装"
+                if conflicts
+                else None
+            ),
         )
         register_install_button(app_id, install_button)
 
@@ -1192,6 +1252,8 @@ def main(page: ft.Page) -> None:
                 ],
                 spacing=8,
             )
+
+        warning = conflict_warning(conflicts)
 
         return ft.Column(
             controls=[
@@ -1268,7 +1330,8 @@ def main(page: ft.Page) -> None:
                 ),
                 ft.Container(
                     content=ft.Column(
-                        controls=[
+                        controls=([warning] if warning else [])
+                        + [
                             ft.Row(
                                 controls=[install_button]
                                 + ([uninstall_button] if uninstall_button else []),
@@ -1319,7 +1382,15 @@ def main(page: ft.Page) -> None:
         update = needs_update(app)
         loading = app.get("loading", False)
         available = app.get("available", True)
-        can_install = available and not loading and not installing and (update or not installed)
+        conflicts = conflicting_apps(app)
+        conflict_names = "、".join(item["name"] for item in conflicts)
+        can_install = (
+            available
+            and not loading
+            and not installing
+            and not conflicts
+            and (update or not installed)
+        )
 
         if installing:
             button_text, button_bgcolor, button_color = (
@@ -1329,6 +1400,8 @@ def main(page: ft.Page) -> None:
                 if updating
                 else ("安装中", "#EEF2FF", ACCENT)
             )
+        elif conflicts:
+            button_text, button_bgcolor, button_color = "互斥", "#FEF2F2", "#B91C1C"
         elif update:
             button_text, button_bgcolor, button_color = "更新", ACCENT, SURFACE
         elif installed:
@@ -1348,6 +1421,11 @@ def main(page: ft.Page) -> None:
             height=38,
             elevation=0,
             disabled=not can_install,
+            tooltip=(
+                f"与 {conflict_names} 互斥，请先卸载后再安装"
+                if conflicts
+                else None
+            ),
         )
         register_install_button(app_id, button)
 
@@ -1418,12 +1496,14 @@ def main(page: ft.Page) -> None:
         else:
             meta_text = f'{app["category"]}  ·  {app["size"]}'
 
+        warning = conflict_warning(conflicts)
         info = ft.Column(
             controls=[
                 title_row,
                 ft.Text(app["description"], size=13, color=TEXT_SECONDARY),
                 ft.Text(meta_text, size=12, color=TEXT_MUTED),
-            ],
+            ]
+            + ([warning] if warning else []),
             spacing=5,
             expand=True,
         )
