@@ -42,5 +42,16 @@
     "source": "steam",
     "icon": "steam/icon.png",
     "color": "#1B2838"
+  },
+  {
+    "id": "axolotl",
+    "name": "Axolotl Launcher",
+    "description": "Minecraft 实例与模组启动器",
+    "category": "游戏工具",
+    "size": "93 MB",
+    "apt_name": "axolotl-launcher",
+    "source": "axolotl",
+    "icon": "axolotl/icon.png",
+    "color": "#E91E8C"
   }
 ]

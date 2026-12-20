@@ -15,6 +15,7 @@ if str(TOOL_DIR) not in sys.path:
 from common import normalize_arch  # noqa: E402
 
 TOOL_DEFS = {
+    "axolotl": ("axolotl/get-url.py", "AxolotlPackageSource"),
     "qq": ("qq/get-url.py", "QQPackageSource"),
     "steam": ("steam/get-url.py", "SteamPackageSource"),
     "wechat": ("wechat/get-url.py", "WechatPackageSource"),
