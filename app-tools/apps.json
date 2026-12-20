@@ -427,5 +427,44 @@
     "source_label": "apt",
     "icon": "apt/icons/virtualbox.png",
     "color": "#183A61"
+  },
+  {
+    "id": "unityhub",
+    "name": "Unity Hub",
+    "description": "Unity 项目与编辑器版本管理平台",
+    "category": "开发工具",
+    "groups": ["工作", "工具"],
+    "size": "—",
+    "apt_name": "unityhub",
+    "source": "unityhub",
+    "source_label": "apt",
+    "icon": "unityhub/icon.png",
+    "color": "#F3F4F6"
+  },
+  {
+    "id": "ollama",
+    "name": "Ollama",
+    "description": "本地运行开源大模型的命令行工具",
+    "category": "AI 工具",
+    "groups": ["AI", "工具"],
+    "size": "—",
+    "apt_name": "ollama",
+    "source": "ollama",
+    "source_label": "官网",
+    "icon": "ollama/icon.png",
+    "color": "#F3F4F6"
+  },
+  {
+    "id": "tailscale",
+    "name": "Tailscale",
+    "description": "基于 WireGuard 的零信任组网工具",
+    "category": "网络工具",
+    "groups": ["工具", "工作"],
+    "size": "—",
+    "apt_name": "tailscale",
+    "source": "tailscale",
+    "source_label": "官网",
+    "icon": "tailscale/icon.png",
+    "color": "#1E87F0"
   }
 ]
