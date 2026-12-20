@@ -1,6 +1,7 @@
 import json
 import re
 import sys
+import urllib.request
 from typing import Any
 
 SCHEMA_VERSION = 1
@@ -59,6 +60,32 @@ def normalize_arch(arch: str) -> str:
     return value
 
 
+def format_size(total_bytes: int) -> str:
+    if not total_bytes:
+        return "—"
+    if total_bytes >= 1024**3:
+        return f"{total_bytes / 1024**3:.1f} GB"
+    return f"{total_bytes / 1024**2:.0f} MB"
+
+
+def fetch_content_length(
+    url: str,
+    timeout: float = 15.0,
+    headers: dict[str, str] | None = None,
+) -> int:
+    request = urllib.request.Request(
+        url,
+        method="HEAD",
+        headers=headers or {"User-Agent": "linux-app-store/0.1"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            value = response.headers.get("Content-Length")
+            return int(value) if value else 0
+    except Exception:
+        return 0
+
+
 def make_package(
     app_id: str,
     name: str,
@@ -67,6 +94,7 @@ def make_package(
     arch: str,
     package_format: str,
     url: str,
+    size: str = "",
 ) -> dict[str, str]:
     normalized_arch = normalize_arch(arch)
     return {
@@ -78,6 +106,7 @@ def make_package(
         "arch": normalized_arch,
         "format": package_format,
         "download_url": url,
+        "size": size,
     }
 
 

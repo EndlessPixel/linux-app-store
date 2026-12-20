@@ -35,6 +35,7 @@
 '''
 
 import argparse
+import asyncio
 import json
 import ssl
 import sys
@@ -48,7 +49,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from common import (  # noqa: E402
     error_result,
+    fetch_content_length,
     filter_packages,
+    format_size,
     make_package,
     normalize_arch,
     ok_result,
@@ -73,18 +76,21 @@ class QQPackageSource:
         self.timeout = timeout
 
     async def resolve_download_url(self, url: str) -> str:
+        return await asyncio.to_thread(self._signed_url, url)
+
+    def _signed_url(self, url: str) -> str:
         headers = {
             "content-type": "application/json",
             "x-oidb": '{"uint32_command":"0x9b8e","uint32_service_type":1}',
             "Origin": "https://im.qq.com",
             "Referer": "https://im.qq.com/",
         }
-        async with httpx.AsyncClient(
+        with httpx.Client(
             timeout=httpx.Timeout(15.0, connect=10.0),
             headers=headers,
             verify=VERIFY,
         ) as client:
-            response = await client.post(SIGN_URL, json={"url": url})
+            response = client.post(SIGN_URL, json={"url": url})
             response.raise_for_status()
             payload = response.json()
 
@@ -120,6 +126,7 @@ class QQPackageSource:
                     "x64",
                     package_format,
                     url,
+                    format_size(fetch_content_length(self._signed_url(url), self.timeout)),
                 )
             )
 
@@ -134,6 +141,7 @@ class QQPackageSource:
                     "arm64",
                     package_format,
                     url,
+                    format_size(fetch_content_length(self._signed_url(url), self.timeout)),
                 )
             )
 
@@ -152,6 +160,7 @@ class QQPackageSource:
                         arch,
                         "deb",
                         url,
+                        format_size(fetch_content_length(self._signed_url(url), self.timeout)),
                     )
                 )
 

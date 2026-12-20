@@ -10,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from common import (  # noqa: E402
     error_result,
     filter_packages,
+    format_size,
     make_package,
     normalize_arch,
     ok_result,
@@ -73,6 +74,7 @@ class AxolotlPackageSource:
                     arch,
                     "deb",
                     str(asset.get("browser_download_url") or ""),
+                    format_size(int(asset.get("size") or 0)),
                 )
             )
 

@@ -9,7 +9,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from common import (  # noqa: E402
     error_result,
+    fetch_content_length,
     filter_packages,
+    format_size,
     make_package,
     normalize_arch,
     ok_result,
@@ -67,6 +69,7 @@ class WechatPackageSource:
                     normalize_arch(arch_match.group(0)),
                     package_format,
                     url,
+                    format_size(fetch_content_length(url, self.timeout)),
                 )
             )
 

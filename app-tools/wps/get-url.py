@@ -17,7 +17,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from common import (  # noqa: E402
     error_result,
+    fetch_content_length,
     filter_packages,
+    format_size,
     make_package,
     normalize_arch,
     ok_result,
@@ -38,6 +40,9 @@ class WPSPackageSource:
         self.timeout = timeout
 
     async def resolve_download_url(self, url: str) -> str:
+        return self._signed_url(url)
+
+    def _signed_url(self, url: str) -> str:
         parsed = urllib.parse.urlsplit(url)
         timestamp = int(time.time())
         token = hashlib.md5(
@@ -90,6 +95,7 @@ class WPSPackageSource:
                     arch,
                     package_format,
                     url,
+                    format_size(fetch_content_length(self._signed_url(url), self.timeout)),
                 )
             )
 

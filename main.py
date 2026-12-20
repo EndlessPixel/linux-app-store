@@ -572,6 +572,7 @@ def main(page: ft.Page) -> None:
                     "version": package.get("version") or "—",
                     "arch": package.get("arch") or local_arch,
                     "format": package.get("format") or "deb",
+                    "size": package.get("size") or app["size"],
                     "download_url": package.get("download_url") or "",
                     "source_message": "",
                 }
