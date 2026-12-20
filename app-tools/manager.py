@@ -24,6 +24,7 @@ TOOL_DEFS = {
     "steam": ("steam/get-url.py", "SteamPackageSource"),
     "wechat": ("wechat/get-url.py", "WechatPackageSource"),
     "wps": ("wps/get-url.py", "WPSPackageSource"),
+    "trae": ("trae/get-url.py", "TraePackageSource"),
     "vutronmusic": ("vutronmusic/get-url.py", "VutronMusicPackageSource"),
 }
 

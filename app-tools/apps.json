@@ -86,5 +86,16 @@
     "source": "codebuddy",
     "icon": "codebuddy/icon.png",
     "color": "#4F46E5"
+  },
+  {
+    "id": "trae",
+    "name": "Trae IDE",
+    "description": "AI 原生集成开发环境",
+    "category": "开发工具",
+    "size": "391 MB",
+    "apt_name": "trae-cn",
+    "source": "trae",
+    "icon": "trae/icon.png",
+    "color": "#00E5A0"
   }
 ]
