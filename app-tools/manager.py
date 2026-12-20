@@ -18,6 +18,7 @@ from common import normalize_arch  # noqa: E402
 
 TOOL_DEFS = {
     "axolotl": ("axolotl/get-url.py", "AxolotlPackageSource"),
+    "gopeed": ("gopeed/get-url.py", "GopeedPackageSource"),
     "qq": ("qq/get-url.py", "QQPackageSource"),
     "steam": ("steam/get-url.py", "SteamPackageSource"),
     "wechat": ("wechat/get-url.py", "WechatPackageSource"),

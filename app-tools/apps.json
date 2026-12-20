@@ -53,5 +53,16 @@
     "source": "axolotl",
     "icon": "axolotl/icon.png",
     "color": "#E91E8C"
+  },
+  {
+    "id": "gopeed",
+    "name": "Gopeed",
+    "description": "支持 BT、HTTP 等协议下载管理器",
+    "category": "下载工具",
+    "size": "44 MB",
+    "apt_name": "gopeed",
+    "source": "gopeed",
+    "icon": "gopeed/icon.png",
+    "color": "#4F46E5"
   }
 ]
