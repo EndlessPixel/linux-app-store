@@ -16,6 +16,7 @@ from common import normalize_arch  # noqa: E402
 
 TOOL_DEFS = {
     "qq": ("qq/get-url.py", "QQPackageSource"),
+    "steam": ("steam/get-url.py", "SteamPackageSource"),
     "wechat": ("wechat/get-url.py", "WechatPackageSource"),
     "wps": ("wps/get-url.py", "WPSPackageSource"),
 }
