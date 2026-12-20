@@ -77,6 +77,8 @@ def main(page: ft.Page) -> None:
     install_buttons: dict[str, list[ft.Button]] = {}
     category_buttons: dict[str, ft.Button] = {}
     selected_category = "全部"
+    hide_apt = False
+    hide_apt_button: ft.Button | None = None
     refresh_button: ft.Button | None = None
     refreshing = False
     app_items: list[dict[str, Any]] = [dict(app) for app in load_app_catalog()]
@@ -168,8 +170,28 @@ def main(page: ft.Page) -> None:
         update_category_buttons()
         render_apps(search_field.value)
 
+    def update_hide_apt_button() -> None:
+        if hide_apt_button is None:
+            return
+        label = "显示 apt 软件" if hide_apt else "隐藏 apt 软件"
+        color = ACCENT if hide_apt else TEXT_SECONDARY
+        hide_apt_button.content = ft.Text(
+            label,
+            size=13,
+            color=color,
+            weight=ft.FontWeight.W_600 if hide_apt else ft.FontWeight.NORMAL,
+        )
+        hide_apt_button.bgcolor = "#EEF2FF" if hide_apt else "#F3F4F6"
+        hide_apt_button.color = color
+
+    def toggle_hide_apt(event: ft.ControlEvent) -> None:
+        nonlocal hide_apt
+        hide_apt = not hide_apt
+        update_hide_apt_button()
+        render_apps(search_field.value)
+
     def build_category_sidebar() -> ft.Container:
-        nonlocal refresh_button
+        nonlocal refresh_button, hide_apt_button
         groups = ["全部"]
         groups.extend(
             group
@@ -194,6 +216,18 @@ def main(page: ft.Page) -> None:
 
         update_category_buttons()
         controls.append(ft.Container(expand=True))
+        hide_apt_button = ft.Button(
+            content=ft.Text("隐藏 apt 软件", size=13, color=TEXT_SECONDARY),
+            bgcolor="#F3F4F6",
+            color=TEXT_SECONDARY,
+            width=132,
+            height=36,
+            elevation=0,
+            tooltip="隐藏或显示来自 apt 的软件",
+            on_click=toggle_hide_apt,
+        )
+        update_hide_apt_button()
+        controls.append(hide_apt_button)
         refresh_button = ft.Button(
             content="刷新缓存",
             icon=ft.Icons.REFRESH,
@@ -1056,6 +1090,7 @@ def main(page: ft.Page) -> None:
             app
             for app in app_items
             if (selected_category == "全部" or selected_category in app.get("groups", []))
+            and not (hide_apt and app.get("source_label") == "apt")
             and (
                 not keyword
                 or keyword in app["name"].casefold()
