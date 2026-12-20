@@ -130,7 +130,7 @@ app-tools/
 
 本项目采用 **GPL-3.0-or-later** 许可证。
 
-你可以自由使用、修改和分发，但派生项目必须继续遵守 GPL 的开源义务。完整许可证文本见：
+你可以自由使用、修改和分发，但派生项目必须继续遵守 GPL 的开源义务。完整许可证文本见项目根目录的 [LICENSE](LICENSE) 文件，也可访问：
 
 <https://www.gnu.org/licenses/gpl-3.0.txt>
 
