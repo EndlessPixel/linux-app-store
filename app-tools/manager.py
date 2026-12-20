@@ -2,6 +2,7 @@ import asyncio
 import importlib.util
 import json
 import platform
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Iterable
@@ -27,6 +28,22 @@ CATALOG_PATH = TOOL_DIR / "apps.json"
 
 def get_local_arch() -> str:
     return normalize_arch(platform.machine() or "x64")
+
+
+def is_version_older(installed: str, latest: str) -> bool:
+    if not installed or not latest:
+        return False
+    try:
+        result = subprocess.run(
+            ["dpkg", "--compare-versions", installed, "lt", latest],
+            capture_output=True,
+            check=False,
+        )
+        if result.returncode in (0, 1):
+            return result.returncode == 0
+    except FileNotFoundError:
+        pass
+    return installed != latest
 
 
 def load_app_catalog() -> list[dict[str, Any]]:

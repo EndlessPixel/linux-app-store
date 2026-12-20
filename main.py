@@ -17,6 +17,7 @@ from manager import (  # noqa: E402
     download_file,
     fetch_package,
     get_local_arch,
+    is_version_older,
     load_app_catalog,
     resolve_download_url,
     scan_installed_packages,
@@ -57,6 +58,7 @@ class InstallSession:
     log_lines: list[str] = field(default_factory=list)
     progress: float = 0.0
     skip_download: bool = False
+    is_update: bool = False
     error_message: str = ""
     buttons: list[ft.Button] = field(default_factory=list)
 
@@ -79,6 +81,15 @@ def main(page: ft.Page) -> None:
     for app in app_items:
         icon_path = TOOLS_DIR / app["icon"]
         app["icon"] = icon_path.read_bytes() if icon_path.is_file() else b""
+
+    def needs_update(app: dict) -> bool:
+        installed = installed_versions.get(app["id"])
+        latest = app.get("version", "")
+        if not installed or latest in ("", "…", "—"):
+            return False
+        if app.get("loading") or not app.get("available", True):
+            return False
+        return is_version_older(installed, latest)
 
     def build_icon_control(app: dict, size: int) -> ft.Control:
         icon_bytes = app.get("icon")
@@ -485,11 +496,13 @@ def main(page: ft.Page) -> None:
             render_steps(session)
             page.update()
 
-    async def start_install(app: dict, button: ft.Button) -> None:
+    async def start_install(app: dict, button: ft.Button, update: bool = False) -> None:
         nonlocal current_session
         app_id = app["id"]
         name = app["name"]
-        if app_id in installing_names or app_id in installed_names:
+        if app_id in installing_names:
+            return
+        if app_id in installed_names and not update:
             return
 
         session = InstallSession(app=app, button=button)
@@ -498,15 +511,20 @@ def main(page: ft.Page) -> None:
             session.buttons.append(button)
         register_install_button(app_id, button)
         session.skip_download = not app.get("download_url")
+        session.is_update = update
         current_session = session
         installing_names.add(app_id)
-        set_install_buttons(app_id, "安装中", "#EEF2FF", ACCENT, True)
+        set_install_buttons(app_id, "更新中" if update else "安装中", "#EEF2FF", ACCENT, True)
         session.log_lines = [f"$ pkexec apt-get install -y {app['apt_name']}"]
         log_text.value = "\n".join(session.log_lines)
         details_tile.expanded = False
-        install_dialog.title.value = f"安装 {name}"
+        install_dialog.title.value = f"{'更新' if update else '安装'} {name}"
         install_dialog.open = True
-        set_phase(session, Phase.RESOLVING, "正在解析软件源与版本信息…")
+        set_phase(
+            session,
+            Phase.RESOLVING,
+            "正在解析更新信息…" if update else "正在解析软件源与版本信息…",
+        )
         session.task = asyncio.create_task(run_install(session))
 
     async def refresh_installed_state() -> None:
@@ -565,14 +583,22 @@ def main(page: ft.Page) -> None:
         app_id = app["id"]
         installed = app_id in installed_names
         installing = app_id in installing_names
+        updating = installing and current_session is not None and current_session.is_update
+        update = needs_update(app)
         loading = app.get("loading", False)
         available = app.get("available", True)
-        can_install = available and not loading and not installed and not installing
+        can_install = available and not loading and not installing and (update or not installed)
 
-        if installed:
+        if installing:
+            button_text, button_bg, button_color = (
+                ("更新中", "#EEF2FF", ACCENT)
+                if updating
+                else ("安装中", "#EEF2FF", ACCENT)
+            )
+        elif update:
+            button_text, button_bg, button_color = "更新", ACCENT, SURFACE
+        elif installed:
             button_text, button_bg, button_color = "已安装", "#E7F7ED", "#16803C"
-        elif installing:
-            button_text, button_bg, button_color = "安装中", "#EEF2FF", ACCENT
         elif loading:
             button_text, button_bg, button_color = "加载中", "#F3F4F6", TEXT_MUTED
         elif not available:
@@ -592,7 +618,7 @@ def main(page: ft.Page) -> None:
         register_install_button(app_id, install_button)
 
         async def on_install(event: ft.ControlEvent) -> None:
-            await start_install(app, install_button)
+            await start_install(app, install_button, update=update)
 
         if can_install:
             install_button.on_click = on_install
@@ -610,6 +636,8 @@ def main(page: ft.Page) -> None:
             if loading
             else app.get("source_message") or "暂无可用安装包"
             if not available
+            else f"可更新至 {app.get('version', '')}"
+            if update
             else f"已安装 {installed_versions.get(app_id, '')}".strip()
             if installed
             else "可安装"
@@ -730,12 +758,20 @@ def main(page: ft.Page) -> None:
         name = app["name"]
         installed = app_id in installed_names
         installing = app_id in installing_names
+        updating = installing and current_session is not None and current_session.is_update
+        update = needs_update(app)
         loading = app.get("loading", False)
         available = app.get("available", True)
-        can_install = available and not loading and not installed and not installing
+        can_install = available and not loading and not installing and (update or not installed)
 
         if installing:
-            button_text, button_bgcolor, button_color = "安装中", "#EEF2FF", ACCENT
+            button_text, button_bgcolor, button_color = (
+                ("更新中", "#EEF2FF", ACCENT)
+                if updating
+                else ("安装中", "#EEF2FF", ACCENT)
+            )
+        elif update:
+            button_text, button_bgcolor, button_color = "更新", ACCENT, SURFACE
         elif installed:
             button_text, button_bgcolor, button_color = "已安装", "#E7F7ED", "#16803C"
         elif loading:
@@ -757,7 +793,7 @@ def main(page: ft.Page) -> None:
         register_install_button(app_id, button)
 
         async def on_install(event: ft.ControlEvent) -> None:
-            await start_install(app, button)
+            await start_install(app, button, update=update)
 
         if can_install:
             button.on_click = on_install
