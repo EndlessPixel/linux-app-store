@@ -481,17 +481,20 @@ def main(page: ft.Page) -> None:
             raw_error = str(error)
             if "403" in raw_error:
                 friendly_error = "下载被服务器拒绝（HTTP 403），请稍后重试"
+            elif "CERTIFICATE_VERIFY_FAILED" in raw_error:
+                friendly_error = "下载证书校验失败，请检查系统 CA 证书配置"
             elif "pkexec" in raw_error:
                 friendly_error = "无法启动 pkexec，请检查 polkit 授权环境"
             else:
                 friendly_error = raw_error[:160]
+            action = "更新" if session.is_update else "安装"
             session.error_message = friendly_error
             cleanup_temp(session)
             installing_names.discard(app_id)
             reset_buttons(session)
             append_log(session, f"ERROR: {raw_error}")
-            install_dialog.title.value = f"安装失败 - {name}"
-            stage_hint.value = "安装失败，请查看阶段详情或“查看详情”日志"
+            install_dialog.title.value = f"{action}失败 - {name}"
+            stage_hint.value = f"{action}失败，请查看阶段详情或“查看详情”日志"
             close_button.visible = True
             render_steps(session)
             page.update()

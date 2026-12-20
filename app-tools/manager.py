@@ -2,6 +2,7 @@ import asyncio
 import importlib.util
 import json
 import platform
+import ssl
 import subprocess
 import sys
 from pathlib import Path
@@ -24,6 +25,8 @@ TOOL_DEFS = {
 }
 
 CATALOG_PATH = TOOL_DIR / "apps.json"
+_system_ca = ssl.get_default_verify_paths().openssl_cafile
+CA_BUNDLE = _system_ca if _system_ca and Path(_system_ca).is_file() else True
 
 
 def get_local_arch() -> str:
@@ -147,6 +150,7 @@ async def download_file(
         timeout=httpx.Timeout(30.0, connect=10.0),
         follow_redirects=True,
         headers={"User-Agent": "linux-app-store/0.1"},
+        verify=CA_BUNDLE,
     ) as client:
         async with client.stream("GET", url) as response:
             response.raise_for_status()

@@ -36,6 +36,7 @@
 
 import argparse
 import json
+import ssl
 import sys
 import urllib.request
 from pathlib import Path
@@ -58,6 +59,8 @@ CONFIG_URL = "https://qq-web.cdn-go.cn/im.qq.com_new/latest/rainbow/pcConfig.jso
 SIGN_URL = (
     "https://im.qq.com/http2rpc/gotrpc/noauth/trpc.qqntv2.urlsign.UrlSign/GetSign"
 )
+_system_ca = ssl.get_default_verify_paths().openssl_cafile
+VERIFY = _system_ca if _system_ca and Path(_system_ca).is_file() else True
 APP_ID = "qq"
 APP_NAME = "QQ"
 
@@ -77,7 +80,9 @@ class QQPackageSource:
             "Referer": "https://im.qq.com/",
         }
         async with httpx.AsyncClient(
-            timeout=httpx.Timeout(15.0, connect=10.0), headers=headers
+            timeout=httpx.Timeout(15.0, connect=10.0),
+            headers=headers,
+            verify=VERIFY,
         ) as client:
             response = await client.post(SIGN_URL, json={"url": url})
             response.raise_for_status()
