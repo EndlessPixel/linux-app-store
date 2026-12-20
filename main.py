@@ -161,7 +161,7 @@ def main(page: ft.Page) -> None:
                 content=ft.Text(name, size=13, color=TEXT_SECONDARY),
                 bgcolor="#F3F4F6",
                 color=TEXT_SECONDARY,
-                width=104,
+                width=120,
                 height=36,
                 elevation=0,
                 on_click=lambda event, category=name: select_category(category),
@@ -172,19 +172,15 @@ def main(page: ft.Page) -> None:
         update_category_buttons()
         controls.append(ft.Container(expand=True))
         refresh_button = ft.Button(
-            content=ft.Row(
-                controls=[
-                    ft.Icon(ft.Icons.REFRESH, size=14, color=TEXT_SECONDARY),
-                    ft.Text("立即刷新缓存", size=12, color=TEXT_SECONDARY),
-                ],
-                spacing=6,
-                alignment=ft.MainAxisAlignment.CENTER,
-            ),
+            content="刷新缓存",
+            icon=ft.Icons.REFRESH,
+            icon_color=TEXT_SECONDARY,
             bgcolor="#F3F4F6",
             color=TEXT_SECONDARY,
-            width=112,
+            width=132,
             height=36,
             elevation=0,
+            tooltip="立即重新获取所有软件信息并更新缓存",
             on_click=lambda event: start_cache_refresh(),
         )
         controls.append(refresh_button)
@@ -194,7 +190,7 @@ def main(page: ft.Page) -> None:
                 spacing=8,
                 scroll=ft.ScrollMode.AUTO,
             ),
-            width=140,
+            width=160,
             bgcolor=SURFACE,
             padding=ft.Padding(14, 20, 14, 20),
         )
