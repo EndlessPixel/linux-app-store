@@ -574,19 +574,20 @@ def main(page: ft.Page) -> None:
                 detail_panel.content = build_detail(current_detail_app)
             page.update()
 
-        tasks: dict[asyncio.Task, dict[str, Any]] = {}
-        for app in app_items:
-            tool_id = app.get("source")
-            if not tool_id:
-                continue
-            tasks[asyncio.create_task(fetch_package(tool_id, local_arch, "deb"))] = app
-
-        for task in asyncio.as_completed(tasks):
-            app = tasks[task]
+        async def load_one(app: dict, tool_id: str) -> tuple[dict, dict[str, str] | None, str]:
             try:
-                package, message = await task
+                package, message = await fetch_package(tool_id, local_arch, "deb")
             except Exception as error:
                 package, message = None, str(error)
+            return app, package, message
+
+        pending = [
+            load_one(app, app["source"])
+            for app in app_items
+            if app.get("source")
+        ]
+        for finished in asyncio.as_completed(pending):
+            app, package, message = await finished
             apply_result(app, package, message)
 
     def build_detail(app: dict) -> ft.Column:
