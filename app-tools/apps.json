@@ -108,5 +108,16 @@
     "source": "vscode",
     "icon": "vscode/icon.png",
     "color": "#007ACC"
+  },
+  {
+    "id": "docker-desktop",
+    "name": "Docker Desktop",
+    "description": "本地容器与 Kubernetes 开发环境",
+    "category": "容器工具",
+    "size": "482 MB",
+    "apt_name": "docker-desktop",
+    "source": "dockerdesktop",
+    "icon": "docker-desktop/icon.png",
+    "color": "#2496ED"
   }
 ]
