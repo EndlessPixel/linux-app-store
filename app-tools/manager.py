@@ -23,6 +23,7 @@ TOOL_DEFS = {
     "steam": ("steam/get-url.py", "SteamPackageSource"),
     "wechat": ("wechat/get-url.py", "WechatPackageSource"),
     "wps": ("wps/get-url.py", "WPSPackageSource"),
+    "vutronmusic": ("vutronmusic/get-url.py", "VutronMusicPackageSource"),
 }
 
 CATALOG_PATH = TOOL_DIR / "apps.json"

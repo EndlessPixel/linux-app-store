@@ -64,5 +64,16 @@
     "source": "gopeed",
     "icon": "gopeed/icon.png",
     "color": "#4F46E5"
+  },
+  {
+    "id": "vutronmusic",
+    "name": "VutronMusic",
+    "description": "基于 NeteaseCloudMusicApi 的音乐客户端",
+    "category": "影音娱乐",
+    "size": "157 MB",
+    "apt_name": "vutronmusic",
+    "source": "vutronmusic",
+    "icon": "vutronmusic/icon.png",
+    "color": "#EF4444"
   }
 ]
