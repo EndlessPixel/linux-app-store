@@ -1,5 +1,9 @@
 import argparse
+import io
 import sys
+import tarfile
+import urllib.request
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import Any
 
@@ -15,11 +19,9 @@ from common import (  # noqa: E402
 )
 
 DEB_URL = "https://media.st.dl.eccdnx.com/client/installer/steam.deb"
+CONTROL_BYTES = 64 * 1024
 APP_ID = "steam"
 APP_NAME = "Steam"
-PACKAGE_VERSION = "1:1.0.0.87"
-RELEASE_DATE = "2026-06-26"
-PACKAGE_SIZE = "20 MB"
 
 
 class SteamPackageSource:
@@ -32,13 +34,76 @@ class SteamPackageSource:
     async def resolve_download_url(self, url: str) -> str:
         return url
 
+    def fetch_control(self) -> tuple[dict[str, str], str]:
+        request = urllib.request.Request(
+            self.url,
+            headers={
+                "User-Agent": "linux-app-store/0.1",
+                "Range": f"bytes=0-{CONTROL_BYTES - 1}",
+            },
+        )
+        with urllib.request.urlopen(request, timeout=self.timeout) as response:
+            data = response.read(CONTROL_BYTES)
+            last_modified = str(response.headers.get("Last-Modified") or "")
+
+        if not data.startswith(b"!<arch>\n"):
+            raise RuntimeError("Steam deb 格式无效")
+
+        position = 8
+        while position + 60 <= len(data):
+            header = data[position : position + 60]
+            name = header[:16].decode(errors="replace").strip()
+            try:
+                size = int(header[48:58].decode().strip())
+            except ValueError:
+                break
+            body = data[position + 60 : position + 60 + size]
+
+            if name.startswith("control.tar"):
+                with tarfile.open(fileobj=io.BytesIO(body), mode="r:*") as archive:
+                    member = next(
+                        (item for item in archive.getmembers() if item.name.endswith("control")),
+                        None,
+                    )
+                    if member is None:
+                        raise RuntimeError("Steam deb 中未找到 control 文件")
+                    control_file = archive.extractfile(member)
+                    if control_file is None:
+                        raise RuntimeError("Steam deb 中的 control 文件无法读取")
+                    text = control_file.read().decode("utf-8", errors="replace")
+
+                fields: dict[str, str] = {}
+                for line in text.splitlines():
+                    if ":" in line:
+                        key, value = line.split(":", 1)
+                        fields[key.strip()] = value.strip()
+                return fields, last_modified
+
+            position += 60 + size + (size % 2)
+
+        raise RuntimeError("Steam deb 前部未找到 control 元数据")
+
+    @staticmethod
+    def parse_release_date(last_modified: str) -> str:
+        if not last_modified:
+            return ""
+        try:
+            return parsedate_to_datetime(last_modified).date().isoformat()
+        except (TypeError, ValueError):
+            return last_modified[:10]
+
     def list_packages(self) -> list[dict[str, str]]:
+        control, last_modified = self.fetch_control()
+        version = control.get("Version", "")
+        if not version:
+            raise RuntimeError("Steam deb 中未找到 Version 字段")
+
         return [
             make_package(
                 APP_ID,
                 APP_NAME,
-                PACKAGE_VERSION,
-                RELEASE_DATE,
+                version,
+                self.parse_release_date(last_modified),
                 "amd64",
                 "deb",
                 self.url,
