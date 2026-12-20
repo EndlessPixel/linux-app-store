@@ -188,7 +188,7 @@ def main(page: ft.Page) -> None:
             content=ft.Column(
                 controls=controls,
                 spacing=8,
-                scroll=ft.ScrollMode.AUTO,
+                expand=True,
             ),
             width=160,
             bgcolor=SURFACE,
