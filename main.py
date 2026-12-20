@@ -5,7 +5,7 @@ import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import flet as ft
 
@@ -42,6 +42,7 @@ class Phase(enum.Enum):
 
 
 STEP_LABELS = ("解析", "下载", "安装", "完成")
+UNINSTALL_STEP_LABELS = ("解析", "准备", "卸载", "完成")
 PHASE_INDEX = {
     Phase.RESOLVING: 0,
     Phase.DOWNLOADING: 1,
@@ -61,6 +62,8 @@ class InstallSession:
     progress: float = 0.0
     skip_download: bool = False
     is_update: bool = False
+    is_uninstall: bool = False
+    step_labels: tuple[str, ...] = STEP_LABELS
     error_message: str = ""
     buttons: list[ft.Button] = field(default_factory=list)
 
@@ -75,6 +78,7 @@ def main(page: ft.Page) -> None:
     installed_versions: dict[str, str] = {}
     installing_names: set[str] = set()
     install_buttons: dict[str, list[ft.Button]] = {}
+    uninstall_buttons: dict[str, list[ft.Button]] = {}
     category_buttons: dict[str, ft.Button] = {}
     selected_category = "全部"
     hide_apt = False
@@ -258,6 +262,7 @@ def main(page: ft.Page) -> None:
     current_detail_app: dict[str, Any] | None = None
 
     current_session: InstallSession | None = None
+    confirm_action: Callable[[], None] | None = None
 
     stage_hint = ft.Text("准备安装…", size=13, color=TEXT_SECONDARY)
     step_rows = [
@@ -309,6 +314,43 @@ def main(page: ft.Page) -> None:
         actions=[close_button],
     )
 
+    confirm_title = ft.Text("", size=18, weight=ft.FontWeight.W_600)
+    confirm_message = ft.Text("", size=13, color=TEXT_SECONDARY)
+    confirm_detail = ft.Text("", size=11, color=TEXT_PRIMARY, selectable=True)
+    confirm_cancel_button = ft.Button(
+        content="取消",
+        width=84,
+        height=36,
+        on_click=lambda event: close_confirm(),
+    )
+    confirm_ok_button = ft.Button(
+        content="确认",
+        bgcolor=ACCENT,
+        color=SURFACE,
+        width=84,
+        height=36,
+        elevation=0,
+        on_click=lambda event: run_confirmed(),
+    )
+    confirm_dialog = ft.AlertDialog(
+        modal=True,
+        open=False,
+        title=confirm_title,
+        content=ft.Container(
+            width=430,
+            content=ft.Column(
+                controls=[
+                    confirm_message,
+                    ft.Text("执行信息", size=11, color=TEXT_MUTED),
+                    confirm_detail,
+                ],
+                spacing=8,
+                tight=True,
+            ),
+        ),
+        actions=[confirm_cancel_button, confirm_ok_button],
+    )
+
     loading_count = ft.Text("已完成 0/0 个软件包", size=13, color=TEXT_SECONDARY)
     loading_bar = ft.ProgressBar(value=0, color=ACCENT, bgcolor="#E8ECF5")
     loading_dialog = ft.AlertDialog(
@@ -348,6 +390,11 @@ def main(page: ft.Page) -> None:
         if not any(existing is button for existing in buttons):
             buttons.append(button)
 
+    def register_uninstall_button(app_id: str, button: ft.Button) -> None:
+        buttons = uninstall_buttons.setdefault(app_id, [])
+        if not any(existing is button for existing in buttons):
+            buttons.append(button)
+
     def set_install_buttons(
         app_id: str,
         text: str,
@@ -361,13 +408,64 @@ def main(page: ft.Page) -> None:
             button.color = color
             button.disabled = disabled
 
+    def set_uninstall_buttons(app_id: str, disabled: bool) -> None:
+        for button in uninstall_buttons.get(app_id, []):
+            button.disabled = disabled
+
     def reset_buttons(session: InstallSession) -> None:
-        set_install_buttons(session.app["id"], "安装", ACCENT, SURFACE, False)
+        app_id = session.app["id"]
+        if session.is_uninstall:
+            set_install_buttons(app_id, "已安装", "#E7F7ED", "#16803C", True)
+        else:
+            set_install_buttons(app_id, "安装", ACCENT, SURFACE, False)
+        set_uninstall_buttons(app_id, app_id in installed_names)
+
+    def apt_command(app: dict, uninstall: bool = False) -> str:
+        action = "remove" if uninstall else "install"
+        return f"pkexec apt-get {action} -y {app['apt_name']}"
+
+    def install_detail(app: dict, uninstall: bool = False) -> str:
+        command = apt_command(app, uninstall=uninstall)
+        if uninstall:
+            return f"apt 命令：{command}"
+        url = app.get("download_url") or ""
+        if url:
+            return f"deb 下载链接：{url}\n安装命令：{command}"
+        return f"apt 命令：{command}"
 
     def close_dialog() -> None:
         nonlocal current_session
         install_dialog.open = False
         current_session = None
+        page.update()
+
+    def close_confirm() -> None:
+        nonlocal confirm_action
+        confirm_action = None
+        confirm_dialog.open = False
+        page.update()
+
+    def run_confirmed() -> None:
+        nonlocal confirm_action
+        action = confirm_action
+        confirm_action = None
+        confirm_dialog.open = False
+        page.update()
+        if action is not None:
+            action()
+
+    def ask_confirm(
+        title: str,
+        message: str,
+        detail: str,
+        on_confirm: Callable[[], None],
+    ) -> None:
+        nonlocal confirm_action
+        confirm_action = on_confirm
+        confirm_title.value = title
+        confirm_message.value = message
+        confirm_detail.value = detail
+        confirm_dialog.open = True
         page.update()
 
     def make_cancel_button(session: InstallSession) -> ft.Button:
@@ -480,7 +578,7 @@ def main(page: ft.Page) -> None:
                 ft.Column(
                     controls=[
                         ft.Text(
-                            STEP_LABELS[index],
+                            session.step_labels[index],
                             size=13,
                             color=label_color,
                             weight=ft.FontWeight.W_600,
@@ -498,6 +596,7 @@ def main(page: ft.Page) -> None:
     def render_steps(session: InstallSession) -> None:
         current_index = PHASE_INDEX.get(session.phase, -1)
         for index, row in enumerate(step_rows):
+            row.visible = not (session.is_uninstall and index == 1)
             row.content = build_step_content(session, index)
             row.bgcolor = "#EEF3FF" if index == current_index else None
         close_button.visible = (
@@ -522,6 +621,12 @@ def main(page: ft.Page) -> None:
         page.update()
 
     async def resolve_package(session: InstallSession) -> None:
+        if session.is_uninstall:
+            installed = installed_versions.get(session.app["id"], "未知")
+            append_log(session, f"已安装版本: {installed}")
+            await asyncio.sleep(0.2)
+            return
+
         apt_name = session.app["apt_name"]
         version = session.app["version"]
         download_url = session.app.get("download_url") or ""
@@ -532,6 +637,27 @@ def main(page: ft.Page) -> None:
         else:
             append_log(session, "Source: system apt repositories")
         await asyncio.sleep(0.35)
+
+    async def real_uninstall(session: InstallSession) -> None:
+        command = ["pkexec", "apt-get", "remove", "-y", session.app["apt_name"]]
+        append_log(session, "$ " + " ".join(command))
+        process = await asyncio.create_subprocess_exec(
+            *command,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+        )
+        if process.stdout is None:
+            raise RuntimeError("无法读取 apt-get 输出")
+
+        while True:
+            raw_line = await process.stdout.readline()
+            if not raw_line:
+                break
+            append_log(session, raw_line.decode("utf-8", errors="replace").rstrip())
+
+        return_code = await process.wait()
+        if return_code != 0:
+            raise RuntimeError(f"apt-get remove 失败，退出码 {return_code}")
 
     async def real_download(session: InstallSession) -> None:
         if session.skip_download:
@@ -607,21 +733,44 @@ def main(page: ft.Page) -> None:
         nonlocal current_session
         app_id = session.app["id"]
         name = session.app["name"]
+        action = (
+            "卸载"
+            if session.is_uninstall
+            else "更新"
+            if session.is_update
+            else "安装"
+        )
         try:
-            set_phase(session, Phase.RESOLVING, "正在解析软件源与版本信息…")
+            set_phase(
+                session,
+                Phase.RESOLVING,
+                "正在确认卸载信息…"
+                if session.is_uninstall
+                else "正在解析更新信息…"
+                if session.is_update
+                else "正在解析软件源与版本信息…",
+            )
             await resolve_package(session)
 
-            set_phase(session, Phase.DOWNLOADING, "正在下载安装包…")
-            await real_download(session)
+            if session.is_uninstall:
+                set_phase(session, Phase.INSTALLING, "正在卸载，请稍候…")
+                await real_uninstall(session)
+            else:
+                set_phase(session, Phase.DOWNLOADING, "正在下载安装包…")
+                await real_download(session)
 
-            set_phase(session, Phase.INSTALLING, "正在安装，请稍候…")
-            await real_install(session)
+                set_phase(session, Phase.INSTALLING, "正在安装，请稍候…")
+                await real_install(session)
 
             cleanup_temp(session)
             installing_names.discard(app_id)
             await refresh_installed_state()
-            set_install_buttons(app_id, "已安装", "#E7F7ED", "#16803C", True)
-            set_phase(session, Phase.COMPLETE, "安装完成，可以关闭窗口。")
+            if session.is_uninstall:
+                set_install_buttons(app_id, "安装", ACCENT, SURFACE, False)
+            else:
+                set_install_buttons(app_id, "已安装", "#E7F7ED", "#16803C", True)
+            set_uninstall_buttons(app_id, app_id in installed_names)
+            set_phase(session, Phase.COMPLETE, f"{action}完成，可以关闭窗口。")
         except asyncio.CancelledError:
             cleanup_temp(session)
             installing_names.discard(app_id)
@@ -639,7 +788,6 @@ def main(page: ft.Page) -> None:
                 friendly_error = "无法启动 pkexec，请检查 polkit 授权环境"
             else:
                 friendly_error = raw_error[:160]
-            action = "更新" if session.is_update else "安装"
             session.error_message = friendly_error
             cleanup_temp(session)
             installing_names.discard(app_id)
@@ -650,6 +798,15 @@ def main(page: ft.Page) -> None:
             close_button.visible = True
             render_steps(session)
             page.update()
+
+    def request_install(app: dict, button: ft.Button, update: bool = False) -> None:
+        action = "更新" if update else "安装"
+        ask_confirm(
+            f"确认{action} {app['name']}？",
+            f"确认后将通过 pkexec 调用 apt-get 完成{action}。",
+            install_detail(app),
+            lambda: page.run_task(start_install, app, button, update),
+        )
 
     async def start_install(app: dict, button: ft.Button, update: bool = False) -> None:
         nonlocal current_session
@@ -670,7 +827,8 @@ def main(page: ft.Page) -> None:
         current_session = session
         installing_names.add(app_id)
         set_install_buttons(app_id, "更新中" if update else "安装中", "#EEF2FF", ACCENT, True)
-        session.log_lines = [f"$ pkexec apt-get install -y {app['apt_name']}"]
+        set_uninstall_buttons(app_id, True)
+        session.log_lines = [apt_command(app)]
         log_text.value = "\n".join(session.log_lines)
         details_tile.expanded = False
         install_dialog.title.value = f"{'更新' if update else '安装'} {name}"
@@ -680,6 +838,40 @@ def main(page: ft.Page) -> None:
             Phase.RESOLVING,
             "正在解析更新信息…" if update else "正在解析软件源与版本信息…",
         )
+        session.task = asyncio.create_task(run_install(session))
+
+    def request_uninstall(app: dict, button: ft.Button) -> None:
+        ask_confirm(
+            f"确认卸载 {app['name']}？",
+            "确认后将通过 pkexec 调用 apt-get remove 卸载该软件。",
+            install_detail(app, uninstall=True),
+            lambda: page.run_task(start_uninstall, app, button),
+        )
+
+    async def start_uninstall(app: dict, button: ft.Button) -> None:
+        nonlocal current_session
+        app_id = app["id"]
+        name = app["name"]
+        if app_id in installing_names or app_id not in installed_names:
+            return
+
+        session = InstallSession(
+            app=app,
+            button=button,
+            skip_download=True,
+            is_uninstall=True,
+            step_labels=UNINSTALL_STEP_LABELS,
+        )
+        current_session = session
+        installing_names.add(app_id)
+        set_install_buttons(app_id, "卸载中", "#FEF2F2", "#B91C1C", True)
+        set_uninstall_buttons(app_id, True)
+        session.log_lines = [apt_command(app, uninstall=True)]
+        log_text.value = "\n".join(session.log_lines)
+        details_tile.expanded = False
+        install_dialog.title.value = f"卸载 {name}"
+        install_dialog.open = True
+        set_phase(session, Phase.RESOLVING, "正在确认卸载信息…")
         session.task = asyncio.create_task(run_install(session))
 
     async def refresh_installed_state() -> None:
@@ -788,6 +980,9 @@ def main(page: ft.Page) -> None:
         installed = app_id in installed_names
         installing = app_id in installing_names
         updating = installing and current_session is not None and current_session.is_update
+        uninstalling = (
+            installing and current_session is not None and current_session.is_uninstall
+        )
         update = needs_update(app)
         loading = app.get("loading", False)
         available = app.get("available", True)
@@ -795,7 +990,9 @@ def main(page: ft.Page) -> None:
 
         if installing:
             button_text, button_bg, button_color = (
-                ("更新中", "#EEF2FF", ACCENT)
+                ("卸载中", "#FEF2F2", "#B91C1C")
+                if uninstalling
+                else ("更新中", "#EEF2FF", ACCENT)
                 if updating
                 else ("安装中", "#EEF2FF", ACCENT)
             )
@@ -821,11 +1018,27 @@ def main(page: ft.Page) -> None:
         )
         register_install_button(app_id, install_button)
 
-        async def on_install(event: ft.ControlEvent) -> None:
-            await start_install(app, install_button, update=update)
+        def on_install(event: ft.ControlEvent) -> None:
+            request_install(app, install_button, update=update)
 
         if can_install:
             install_button.on_click = on_install
+
+        uninstall_button: ft.Button | None = None
+        if installed:
+            uninstall_button = ft.Button(
+                content=ft.Text("卸载", size=13, color="#B91C1C"),
+                bgcolor="#FEF2F2",
+                color="#B91C1C",
+                width=72,
+                height=40,
+                elevation=0,
+                disabled=installing,
+            )
+            register_uninstall_button(app_id, uninstall_button)
+            uninstall_button.on_click = lambda event: request_uninstall(
+                app, uninstall_button
+            )
 
         raw_version = app.get("version", "")
         version_text = (
@@ -932,9 +1145,14 @@ def main(page: ft.Page) -> None:
                 ft.Container(
                     content=ft.Column(
                         controls=[
-                            install_button,
+                            ft.Row(
+                                controls=[install_button]
+                                + ([uninstall_button] if uninstall_button else []),
+                                spacing=10,
+                                vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                            ),
                             ft.Text(
-                                "安装时会通过 pkexec 请求管理员授权，并调用 apt-get install。",
+                                "安装、更新或卸载前都会二次确认；执行时通过 pkexec 调用 apt-get。",
                                 size=12,
                                 color=TEXT_MUTED,
                             ),
@@ -971,6 +1189,9 @@ def main(page: ft.Page) -> None:
         installed = app_id in installed_names
         installing = app_id in installing_names
         updating = installing and current_session is not None and current_session.is_update
+        uninstalling = (
+            installing and current_session is not None and current_session.is_uninstall
+        )
         update = needs_update(app)
         loading = app.get("loading", False)
         available = app.get("available", True)
@@ -978,7 +1199,9 @@ def main(page: ft.Page) -> None:
 
         if installing:
             button_text, button_bgcolor, button_color = (
-                ("更新中", "#EEF2FF", ACCENT)
+                ("卸载中", "#FEF2F2", "#B91C1C")
+                if uninstalling
+                else ("更新中", "#EEF2FF", ACCENT)
                 if updating
                 else ("安装中", "#EEF2FF", ACCENT)
             )
@@ -1004,11 +1227,27 @@ def main(page: ft.Page) -> None:
         )
         register_install_button(app_id, button)
 
-        async def on_install(event: ft.ControlEvent) -> None:
-            await start_install(app, button, update=update)
+        def on_install(event: ft.ControlEvent) -> None:
+            request_install(app, button, update=update)
 
         if can_install:
             button.on_click = on_install
+
+        uninstall_button: ft.Button | None = None
+        if installed:
+            uninstall_button = ft.Button(
+                content=ft.Text("卸载", size=13, color="#B91C1C"),
+                bgcolor="#FEF2F2",
+                color="#B91C1C",
+                width=64,
+                height=38,
+                elevation=0,
+                disabled=installing,
+            )
+            register_uninstall_button(app_id, uninstall_button)
+            uninstall_button.on_click = lambda event: request_uninstall(
+                app, uninstall_button
+            )
 
         icon_box = ft.Container(
             content=build_icon_control(app, 22),
@@ -1074,9 +1313,20 @@ def main(page: ft.Page) -> None:
             on_click=lambda event: show_detail(app),
         )
 
+        action_controls = [button]
+        if uninstall_button is not None:
+            action_controls.append(uninstall_button)
+
         return ft.Container(
             content=ft.Row(
-                controls=[clickable_info, button],
+                controls=[
+                    clickable_info,
+                    ft.Row(
+                        controls=action_controls,
+                        spacing=8,
+                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    ),
+                ],
                 spacing=16,
                 vertical_alignment=ft.CrossAxisAlignment.CENTER,
             ),
@@ -1183,6 +1433,7 @@ def main(page: ft.Page) -> None:
         )
     )
     page.overlay.append(install_dialog)
+    page.overlay.append(confirm_dialog)
     page.overlay.append(loading_dialog)
     render_apps()
     loading_total = sum(1 for app in app_items if app.get("source"))
