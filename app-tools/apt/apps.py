@@ -54,6 +54,13 @@ APT_APPS: dict[str, dict[str, str]] = {
     "make": {"name": "Make", "package": "make"},
     "jq": {"name": "jq", "package": "jq"},
     "tree": {"name": "Tree", "package": "tree"},
+    "ruby": {"name": "Ruby", "package": "ruby"},
+    "ruby-dev": {"name": "Ruby headers", "package": "ruby-dev"},
+    "mono": {"name": "Mono / C#", "package": "mono-devel"},
+    "scala": {"name": "Scala", "package": "scala"},
+    "lua": {"name": "Lua", "package": "lua5.4"},
+    "r": {"name": "R", "package": "r-base"},
+    "perl": {"name": "Perl", "package": "perl"},
 }
 
 
@@ -232,6 +239,13 @@ GitAptSource = _source_class("git", "GitAptSource")
 MakeAptSource = _source_class("make", "MakeAptSource")
 JqAptSource = _source_class("jq", "JqAptSource")
 TreeAptSource = _source_class("tree", "TreeAptSource")
+RubyAptSource = _source_class("ruby", "RubyAptSource")
+RubyDevAptSource = _source_class("ruby-dev", "RubyDevAptSource")
+MonoAptSource = _source_class("mono", "MonoAptSource")
+ScalaAptSource = _source_class("scala", "ScalaAptSource")
+LuaAptSource = _source_class("lua", "LuaAptSource")
+RAptSource = _source_class("r", "RAptSource")
+PerlAptSource = _source_class("perl", "PerlAptSource")
 
 
 if __name__ == "__main__":
