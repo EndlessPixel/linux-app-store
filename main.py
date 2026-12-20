@@ -339,8 +339,11 @@ def main(page: ft.Page) -> None:
     confirm_detail = ft.Text("", size=11, color=TEXT_PRIMARY, selectable=True)
     confirm_cancel_button = ft.Button(
         content="取消",
+        bgcolor="#F3F4F6",
+        color=TEXT_SECONDARY,
         width=84,
         height=36,
+        elevation=0,
         on_click=lambda event: close_confirm(),
     )
     confirm_ok_button = ft.Button(
@@ -369,6 +372,8 @@ def main(page: ft.Page) -> None:
             ),
         ),
         actions=[confirm_cancel_button, confirm_ok_button],
+        actions_alignment=ft.MainAxisAlignment.END,
+        on_dismiss=lambda event: clear_confirm_state(),
     )
 
     loading_count = ft.Text("已完成 0/0 个软件包", size=13, color=TEXT_SECONDARY)
@@ -476,21 +481,24 @@ def main(page: ft.Page) -> None:
 
     def close_dialog() -> None:
         nonlocal current_session
-        install_dialog.open = False
+        page.pop_dialog()
         current_session = None
         page.update()
 
-    def close_confirm() -> None:
+    def clear_confirm_state() -> None:
         nonlocal confirm_action
         confirm_action = None
-        confirm_dialog.open = False
+
+    def close_confirm() -> None:
+        clear_confirm_state()
+        page.pop_dialog()
         page.update()
 
     def run_confirmed() -> None:
         nonlocal confirm_action
         action = confirm_action
-        confirm_action = None
-        confirm_dialog.open = False
+        clear_confirm_state()
+        page.pop_dialog()
         page.update()
         if action is not None:
             action()
@@ -506,7 +514,7 @@ def main(page: ft.Page) -> None:
         confirm_title.value = title
         confirm_message.value = message
         confirm_detail.value = detail
-        confirm_dialog.open = True
+        page.show_dialog(confirm_dialog)
         page.update()
 
     def make_cancel_button(session: InstallSession) -> ft.Button:
@@ -657,7 +665,7 @@ def main(page: ft.Page) -> None:
         if session.task and not session.task.done():
             session.task.cancel()
         reset_buttons(session)
-        install_dialog.open = False
+        page.pop_dialog()
         current_session = None
         page.update()
 
@@ -839,7 +847,7 @@ def main(page: ft.Page) -> None:
             cleanup_temp(session)
             installing_names.discard(app_id)
             reset_buttons(session)
-            install_dialog.open = False
+            page.pop_dialog()
             current_session = None
             page.update()
         except Exception as error:
@@ -904,7 +912,7 @@ def main(page: ft.Page) -> None:
         details_tile.expanded = False
         update_install_source(session)
         install_dialog.title.value = f"{'更新' if update else '安装'} {name}"
-        install_dialog.open = True
+        page.show_dialog(install_dialog)
         set_phase(
             session,
             Phase.RESOLVING,
@@ -948,7 +956,7 @@ def main(page: ft.Page) -> None:
         details_tile.expanded = False
         update_install_source(session)
         install_dialog.title.value = f"卸载 {name}"
-        install_dialog.open = True
+        page.show_dialog(install_dialog)
         set_phase(session, Phase.RESOLVING, "正在确认卸载信息…")
         session.task = asyncio.create_task(run_install(session))
 
@@ -1028,8 +1036,10 @@ def main(page: ft.Page) -> None:
         ]
         total = len(pending)
         completed = 0
+        loading_dialog_shown = False
         if show_dialog and total:
-            loading_dialog.open = True
+            page.show_dialog(loading_dialog)
+            loading_dialog_shown = True
             set_loading_progress(0, total)
 
         try:
@@ -1040,8 +1050,8 @@ def main(page: ft.Page) -> None:
                 if show_dialog:
                     set_loading_progress(completed, total)
         finally:
-            if show_dialog:
-                loading_dialog.open = False
+            if loading_dialog_shown:
+                page.pop_dialog()
             refreshing = False
             if refresh_button is not None:
                 refresh_button.disabled = False
@@ -1514,12 +1524,10 @@ def main(page: ft.Page) -> None:
             expand=True,
         )
     )
-    page.overlay.append(install_dialog)
-    page.overlay.append(confirm_dialog)
-    page.overlay.append(loading_dialog)
     render_apps()
     loading_total = sum(1 for app in app_items if app.get("source"))
-    loading_dialog.open = show_startup_progress and loading_total > 0
+    if show_startup_progress and loading_total > 0:
+        page.show_dialog(loading_dialog)
     if show_startup_progress:
         set_loading_progress(0, loading_total)
     page.run_task(refresh_installed_state)
