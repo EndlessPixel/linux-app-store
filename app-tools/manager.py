@@ -18,6 +18,7 @@ from common import normalize_arch  # noqa: E402
 
 TOOL_DEFS = {
     "axolotl": ("axolotl/get-url.py", "AxolotlPackageSource"),
+    "cursor": ("cursor/get-url.py", "CursorPackageSource"),
     "dockerdesktop": ("docker-desktop/get-url.py", "DockerDesktopPackageSource"),
     "codebuddy": ("codebuddy/get-url.py", "CodeBuddyPackageSource"),
     "gopeed": ("gopeed/get-url.py", "GopeedPackageSource"),

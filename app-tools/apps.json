@@ -130,5 +130,16 @@
     "source": "rustdesk",
     "icon": "rustdesk/icon.png",
     "color": "#0EA5E9"
+  },
+  {
+    "id": "cursor",
+    "name": "Cursor",
+    "description": "AI 原生代码编辑器",
+    "category": "开发工具",
+    "size": "183 MB",
+    "apt_name": "cursor",
+    "source": "cursor",
+    "icon": "cursor/icon.png",
+    "color": "#111827"
   }
 ]
