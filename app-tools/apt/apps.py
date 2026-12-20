@@ -28,7 +28,6 @@ APT_APPS: dict[str, dict[str, str]] = {
     "timeshift": {"name": "Timeshift", "package": "timeshift"},
     "gparted": {"name": "GParted", "package": "gparted"},
     "virt-manager": {"name": "Virtual Machine Manager", "package": "virt-manager"},
-    "kubectl": {"name": "kubectl", "package": "kubectl"},
     "virtualbox": {"name": "VirtualBox", "package": "virtualbox"},
 }
 
@@ -182,7 +181,6 @@ QBittorrentAptSource = _source_class("qbittorrent", "QBittorrentAptSource")
 TimeshiftAptSource = _source_class("timeshift", "TimeshiftAptSource")
 GpartedAptSource = _source_class("gparted", "GpartedAptSource")
 VirtManagerAptSource = _source_class("virt-manager", "VirtManagerAptSource")
-KubectlAptSource = _source_class("kubectl", "KubectlAptSource")
 VirtualBoxAptSource = _source_class("virtualbox", "VirtualBoxAptSource")
 
 

@@ -50,7 +50,7 @@ TOOL_DEFS = {
     "timeshift": ("apt/apps.py", "TimeshiftAptSource"),
     "gparted": ("apt/apps.py", "GpartedAptSource"),
     "virtmanager": ("apt/apps.py", "VirtManagerAptSource"),
-    "kubectl": ("apt/apps.py", "KubectlAptSource"),
+    "kubectl": ("kubectl/get-url.py", "KubectlCommandSource"),
     "virtualbox": ("apt/apps.py", "VirtualBoxAptSource"),
     "unityhub": ("unityhub/get-url.py", "UnityHubCommandSource"),
     "ollama": ("ollama/get-url.py", "OllamaCommandSource"),

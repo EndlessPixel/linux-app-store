@@ -412,7 +412,7 @@
     "apt_name": "kubectl",
     "source": "kubectl",
     "source_label": "apt",
-    "icon": "apt/icons/kubectl.png",
+    "icon": "kubectl/icon.png",
     "color": "#326CE5"
   },
   {
