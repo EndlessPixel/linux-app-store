@@ -183,12 +183,14 @@ async def fetch_package(
     tool_id: str,
     arch: str,
     package_format: str = "deb",
+    use_cache: bool = True,
 ) -> tuple[dict[str, str] | None, str]:
     key = _cache_key(tool_id, arch, package_format)
-    cache = _load_cache()
-    cached = cache["entries"].get(key)
-    if _is_fresh(cached) and isinstance(cached.get("package"), dict):
-        return cached["package"], ""
+    if use_cache:
+        cache = _load_cache()
+        cached = cache["entries"].get(key)
+        if _is_fresh(cached) and isinstance(cached.get("package"), dict):
+            return cached["package"], ""
 
     try:
         source = await asyncio.to_thread(_load_source, tool_id)

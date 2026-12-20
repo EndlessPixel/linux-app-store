@@ -77,6 +77,8 @@ def main(page: ft.Page) -> None:
     install_buttons: dict[str, list[ft.Button]] = {}
     category_buttons: dict[str, ft.Button] = {}
     selected_category = "全部"
+    refresh_button: ft.Button | None = None
+    refreshing = False
     app_items: list[dict[str, Any]] = [dict(app) for app in load_app_catalog()]
     for app in app_items:
         icon_path = TOOLS_DIR / app["icon"]
@@ -144,6 +146,7 @@ def main(page: ft.Page) -> None:
         render_apps(search_field.value)
 
     def build_category_sidebar() -> ft.Container:
+        nonlocal refresh_button
         groups = ["全部"]
         groups.extend(
             group
@@ -167,6 +170,24 @@ def main(page: ft.Page) -> None:
             controls.append(button)
 
         update_category_buttons()
+        controls.append(ft.Container(expand=True))
+        refresh_button = ft.Button(
+            content=ft.Row(
+                controls=[
+                    ft.Icon(ft.Icons.REFRESH, size=14, color=TEXT_SECONDARY),
+                    ft.Text("立即刷新缓存", size=12, color=TEXT_SECONDARY),
+                ],
+                spacing=6,
+                alignment=ft.MainAxisAlignment.CENTER,
+            ),
+            bgcolor="#F3F4F6",
+            color=TEXT_SECONDARY,
+            width=112,
+            height=36,
+            elevation=0,
+            on_click=lambda event: start_cache_refresh(),
+        )
+        controls.append(refresh_button)
         return ft.Container(
             content=ft.Column(
                 controls=controls,
@@ -624,8 +645,13 @@ def main(page: ft.Page) -> None:
             detail_panel.content = build_detail(current_detail_app)
         page.update()
 
-    async def load_sources() -> None:
+    async def load_sources(
+        force_refresh: bool = False,
+        show_progress: bool | None = None,
+    ) -> None:
+        nonlocal refreshing
         local_arch = get_local_arch()
+        show_dialog = show_startup_progress if show_progress is None else show_progress
 
         def apply_result(app: dict, package: dict[str, str] | None, message: str) -> None:
             if not package:
@@ -658,7 +684,12 @@ def main(page: ft.Page) -> None:
 
         async def load_one(app: dict, tool_id: str) -> tuple[dict, dict[str, str] | None, str]:
             try:
-                package, message = await fetch_package(tool_id, local_arch, "deb")
+                package, message = await fetch_package(
+                    tool_id,
+                    local_arch,
+                    "deb",
+                    use_cache=not force_refresh,
+                )
             except Exception as error:
                 package, message = None, str(error)
             return app, package, message
@@ -670,7 +701,7 @@ def main(page: ft.Page) -> None:
         ]
         total = len(pending)
         completed = 0
-        if show_startup_progress and total:
+        if show_dialog and total:
             loading_dialog.open = True
             set_loading_progress(0, total)
 
@@ -679,12 +710,25 @@ def main(page: ft.Page) -> None:
                 app, package, message = await finished
                 apply_result(app, package, message)
                 completed += 1
-                if show_startup_progress:
+                if show_dialog:
                     set_loading_progress(completed, total)
         finally:
-            if show_startup_progress:
+            if show_dialog:
                 loading_dialog.open = False
-                page.update()
+            refreshing = False
+            if refresh_button is not None:
+                refresh_button.disabled = False
+            page.update()
+
+    async def start_cache_refresh() -> None:
+        nonlocal refreshing
+        if refreshing:
+            return
+        refreshing = True
+        if refresh_button is not None:
+            refresh_button.disabled = True
+        page.update()
+        page.run_task(load_sources, True, True)
 
     def build_detail(app: dict) -> ft.Column:
         app_id = app["id"]
