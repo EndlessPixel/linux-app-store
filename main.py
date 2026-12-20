@@ -1151,10 +1151,10 @@ def main(page: ft.Page) -> None:
         uninstall_button: ft.Button | None = None
         if installed:
             uninstall_button = ft.Button(
-                content=ft.Text("卸载", size=13, color="#B91C1C"),
+                content=ft.Text("卸载", size=13, color="#B91C1C", no_wrap=True),
                 bgcolor="#FEF2F2",
                 color="#B91C1C",
-                width=72,
+                width=112,
                 height=40,
                 elevation=0,
                 disabled=installing,
@@ -1360,10 +1360,10 @@ def main(page: ft.Page) -> None:
         uninstall_button: ft.Button | None = None
         if installed:
             uninstall_button = ft.Button(
-                content=ft.Text("卸载", size=13, color="#B91C1C"),
+                content=ft.Text("卸载", size=13, color="#B91C1C", no_wrap=True),
                 bgcolor="#FEF2F2",
                 color="#B91C1C",
-                width=64,
+                width=100,
                 height=38,
                 elevation=0,
                 disabled=installing,
