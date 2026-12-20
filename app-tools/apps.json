@@ -141,5 +141,27 @@
     "source": "cursor",
     "icon": "cursor/icon.png",
     "color": "#111827"
+  },
+  {
+    "id": "curseforge",
+    "name": "CurseForge APP",
+    "description": "Minecraft 模组与整合包管理平台",
+    "category": "游戏工具",
+    "size": "113 MB",
+    "apt_name": "curseforge",
+    "source": "curseforge",
+    "icon": "curseforge/icon.png",
+    "color": "#F16436"
+  },
+  {
+    "id": "modrinth",
+    "name": "Modrinth APP",
+    "description": "开源 Minecraft 模组与整合包平台",
+    "category": "游戏工具",
+    "size": "39 MB",
+    "apt_name": "modrinth-app",
+    "source": "modrinth",
+    "icon": "modrinth/icon.png",
+    "color": "#1BD96A"
   }
 ]
