@@ -30,13 +30,6 @@ SURFACE = "#FFFFFF"
 BACKGROUND = "#F7F8FC"
 
 
-ICON_MAP = {
-    "CHAT": ft.Icons.CHAT,
-    "DESCRIPTION": ft.Icons.DESCRIPTION,
-    "APPS": ft.Icons.APPS,
-}
-
-
 class Phase(enum.Enum):
     IDLE = "idle"
     RESOLVING = "resolving"
@@ -84,7 +77,19 @@ def main(page: ft.Page) -> None:
     install_buttons: dict[str, list[ft.Button]] = {}
     app_items: list[dict[str, Any]] = [dict(app) for app in load_app_catalog()]
     for app in app_items:
-        app["icon"] = ICON_MAP.get(app["icon"], ft.Icons.APPS)
+        icon_path = TOOLS_DIR / app["icon"]
+        app["icon"] = icon_path.read_bytes() if icon_path.is_file() else b""
+
+    def build_icon_control(app: dict, size: int) -> ft.Control:
+        icon_bytes = app.get("icon")
+        if icon_bytes:
+            return ft.Image(
+                src=icon_bytes,
+                width=size,
+                height=size,
+                fit=ft.BoxFit.CONTAIN,
+            )
+        return ft.Icon(ft.Icons.APPS, color=SURFACE, size=size)
 
     search_field = ft.TextField(
         expand=True,
@@ -633,7 +638,7 @@ def main(page: ft.Page) -> None:
                     content=ft.Row(
                         controls=[
                             ft.Container(
-                                content=ft.Icon(app["icon"], color=SURFACE, size=30),
+                                content=build_icon_control(app, 30),
                                 width=72,
                                 height=72,
                                 border_radius=18,
@@ -758,7 +763,7 @@ def main(page: ft.Page) -> None:
             button.on_click = on_install
 
         icon_box = ft.Container(
-            content=ft.Icon(app["icon"], color=SURFACE, size=22),
+            content=build_icon_control(app, 22),
             width=46,
             height=46,
             border_radius=13,
