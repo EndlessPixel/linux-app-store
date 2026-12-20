@@ -39,6 +39,19 @@ TOOL_DEFS = {
     "trae": ("trae/get-url.py", "TraePackageSource"),
     "vscode": ("vscode/get-url.py", "VSCodePackageSource"),
     "vutronmusic": ("vutronmusic/get-url.py", "VutronMusicPackageSource"),
+    "vlc": ("apt/apps.py", "VlcAptSource"),
+    "gimp": ("apt/apps.py", "GimpAptSource"),
+    "krita": ("apt/apps.py", "KritaAptSource"),
+    "obsstudio": ("apt/apps.py", "ObsStudioAptSource"),
+    "blender": ("apt/apps.py", "BlenderAptSource"),
+    "libreoffice": ("apt/apps.py", "LibreOfficeAptSource"),
+    "thunderbird": ("apt/apps.py", "ThunderbirdAptSource"),
+    "qbittorrent": ("apt/apps.py", "QBittorrentAptSource"),
+    "timeshift": ("apt/apps.py", "TimeshiftAptSource"),
+    "gparted": ("apt/apps.py", "GpartedAptSource"),
+    "virtmanager": ("apt/apps.py", "VirtManagerAptSource"),
+    "kubectl": ("apt/apps.py", "KubectlAptSource"),
+    "virtualbox": ("apt/apps.py", "VirtualBoxAptSource"),
 }
 
 CATALOG_PATH = TOOL_DIR / "apps.json"
