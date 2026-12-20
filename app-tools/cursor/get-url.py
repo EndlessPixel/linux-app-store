@@ -109,7 +109,8 @@ class CursorPackageSource:
         except (TypeError, ValueError):
             return last_modified[:10]
 
-    def list_packages(self) -> list[dict[str, str]]:
+    def list_packages(self, arch: str | None = None) -> list[dict[str, str]]:
+        wanted_arch = normalize_arch(arch) if arch else None
         soup = BeautifulSoup(self.fetch_html(), "html.parser")
         container = soup.select_one(LINK_CONTAINER_SELECTOR)
         if not container:
@@ -124,7 +125,9 @@ class CursorPackageSource:
             ("x64", anchors[1].get("href", "")),
         )
         packages: list[dict[str, str]] = []
-        for arch, url in urls:
+        for package_arch, url in urls:
+            if wanted_arch and package_arch != wanted_arch:
+                continue
             if not url:
                 continue
 
@@ -139,7 +142,7 @@ class CursorPackageSource:
                     APP_NAME,
                     version,
                     self.parse_release_date(last_modified),
-                    arch,
+                    package_arch,
                     "deb",
                     url,
                     format_size(fetch_content_length(url, self.timeout)),
@@ -151,7 +154,7 @@ class CursorPackageSource:
         return packages
 
     def get_package(self, arch: str = "x64", package_format: str = "deb") -> dict[str, str]:
-        matched = filter_packages(self.list_packages(), arch, package_format)
+        matched = filter_packages(self.list_packages(arch), arch, package_format)
         if matched:
             return matched[0]
 
@@ -164,7 +167,7 @@ class CursorPackageSource:
         package_format: str | None = None,
     ) -> dict[str, Any]:
         try:
-            packages = filter_packages(self.list_packages(), arch, package_format)
+            packages = filter_packages(self.list_packages(arch), arch, package_format)
         except Exception as error:
             return error_result(APP_ID, APP_NAME, str(error))
 
