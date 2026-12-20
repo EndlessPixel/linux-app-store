@@ -17,6 +17,7 @@ from manager import (  # noqa: E402
     download_file,
     fetch_package,
     get_local_arch,
+    has_cache,
     is_version_older,
     load_app_catalog,
     resolve_download_url,
@@ -77,6 +78,8 @@ def main(page: ft.Page) -> None:
     for app in app_items:
         icon_path = TOOLS_DIR / app["icon"]
         app["icon"] = icon_path.read_bytes() if icon_path.is_file() else b""
+
+    show_startup_progress = not has_cache()
 
     def needs_update(app: dict) -> bool:
         installed = installed_versions.get(app["id"])
@@ -609,7 +612,7 @@ def main(page: ft.Page) -> None:
         ]
         total = len(pending)
         completed = 0
-        if total:
+        if show_startup_progress and total:
             loading_dialog.open = True
             set_loading_progress(0, total)
 
@@ -618,10 +621,12 @@ def main(page: ft.Page) -> None:
                 app, package, message = await finished
                 apply_result(app, package, message)
                 completed += 1
-                set_loading_progress(completed, total)
+                if show_startup_progress:
+                    set_loading_progress(completed, total)
         finally:
-            loading_dialog.open = False
-            page.update()
+            if show_startup_progress:
+                loading_dialog.open = False
+                page.update()
 
     def build_detail(app: dict) -> ft.Column:
         app_id = app["id"]
@@ -1004,8 +1009,9 @@ def main(page: ft.Page) -> None:
     page.overlay.append(loading_dialog)
     render_apps()
     loading_total = sum(1 for app in app_items if app.get("source"))
-    loading_dialog.open = loading_total > 0
-    set_loading_progress(0, loading_total)
+    loading_dialog.open = show_startup_progress and loading_total > 0
+    if show_startup_progress:
+        set_loading_progress(0, loading_total)
     page.run_task(refresh_installed_state)
     page.run_task(load_sources)
 

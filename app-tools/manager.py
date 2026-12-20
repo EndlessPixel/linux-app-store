@@ -46,6 +46,10 @@ _cache_lock = asyncio.Lock()
 _cache_data: dict[str, Any] | None = None
 
 
+def has_cache() -> bool:
+    return CACHE_PATH.is_file()
+
+
 def get_local_arch() -> str:
     return normalize_arch(platform.machine() or "x64")
 
