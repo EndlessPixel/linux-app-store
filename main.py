@@ -544,12 +544,8 @@ def main(page: ft.Page) -> None:
 
     async def load_sources() -> None:
         local_arch = get_local_arch()
-        for app in app_items:
-            tool_id = app.get("source")
-            if not tool_id:
-                continue
 
-            package, message = await fetch_package(tool_id, local_arch, "deb")
+        def apply_result(app: dict, package: dict[str, str] | None, message: str) -> None:
             if not package:
                 app.update(
                     {
@@ -559,25 +555,39 @@ def main(page: ft.Page) -> None:
                         "source_message": message or "暂无可用安装包",
                     }
                 )
-                continue
+            else:
+                app.update(
+                    {
+                        "loading": False,
+                        "available": True,
+                        "version": package.get("version") or "—",
+                        "arch": package.get("arch") or local_arch,
+                        "format": package.get("format") or "deb",
+                        "size": package.get("size") or app["size"],
+                        "download_url": package.get("download_url") or "",
+                        "source_message": "",
+                    }
+                )
 
-            app.update(
-                {
-                    "loading": False,
-                    "available": True,
-                    "version": package.get("version") or "—",
-                    "arch": package.get("arch") or local_arch,
-                    "format": package.get("format") or "deb",
-                    "size": package.get("size") or app["size"],
-                    "download_url": package.get("download_url") or "",
-                    "source_message": "",
-                }
-            )
-
-        render_apps(search_field.value)
-        if current_detail_app is not None:
-            detail_panel.content = build_detail(current_detail_app)
+            render_apps(search_field.value)
+            if current_detail_app is not None:
+                detail_panel.content = build_detail(current_detail_app)
             page.update()
+
+        tasks: dict[asyncio.Task, dict[str, Any]] = {}
+        for app in app_items:
+            tool_id = app.get("source")
+            if not tool_id:
+                continue
+            tasks[asyncio.create_task(fetch_package(tool_id, local_arch, "deb"))] = app
+
+        for task in asyncio.as_completed(tasks):
+            app = tasks[task]
+            try:
+                package, message = await task
+            except Exception as error:
+                package, message = None, str(error)
+            apply_result(app, package, message)
 
     def build_detail(app: dict) -> ft.Column:
         app_id = app["id"]
