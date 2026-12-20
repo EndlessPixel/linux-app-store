@@ -61,6 +61,51 @@ APT_APPS: dict[str, dict[str, str]] = {
     "lua": {"name": "Lua", "package": "lua5.4"},
     "r": {"name": "R", "package": "r-base"},
     "perl": {"name": "Perl", "package": "perl"},
+    "ipython3": {"name": "IPython", "package": "ipython3"},
+    "python3-tk": {"name": "Python 3 Tkinter", "package": "python3-tk"},
+    "pypy3": {"name": "PyPy 3", "package": "pypy3"},
+    "python3-docutils": {"name": "Python docutils", "package": "python3-docutils"},
+    "ninja-build": {"name": "Ninja", "package": "ninja-build"},
+    "ccache": {"name": "ccache", "package": "ccache"},
+    "valgrind": {"name": "Valgrind", "package": "valgrind"},
+    "meson": {"name": "Meson", "package": "meson"},
+    "clang-format": {"name": "clang-format", "package": "clang-format"},
+    "clang-tidy": {"name": "clang-tidy", "package": "clang-tidy"},
+    "libc6-dev": {"name": "libc6-dev", "package": "libc6-dev"},
+    "openjdk25": {"name": "OpenJDK 25 JDK", "package": "openjdk-25-jdk"},
+    "ant": {"name": "Ant", "package": "ant"},
+    "groovy": {"name": "Groovy", "package": "groovy"},
+    "kotlin": {"name": "Kotlin", "package": "kotlin"},
+    "default-jdk": {"name": "Default JDK", "package": "default-jdk"},
+    "golang-doc": {"name": "Go documentation", "package": "golang-doc"},
+    "gccgo": {"name": "gccgo", "package": "gccgo"},
+    "golang-tools": {"name": "Go tools", "package": "golang-golang-x-tools"},
+    "php-dev": {"name": "PHP headers", "package": "php-dev"},
+    "php-fpm": {"name": "PHP FPM", "package": "php-fpm"},
+    "php-mysql": {"name": "PHP MySQL", "package": "php-mysql"},
+    "php-curl": {"name": "PHP cURL", "package": "php-curl"},
+    "php-xml": {"name": "PHP XML", "package": "php-xml"},
+    "php-mbstring": {"name": "PHP mbstring", "package": "php-mbstring"},
+    "php-zip": {"name": "PHP Zip", "package": "php-zip"},
+    "php-gd": {"name": "PHP GD", "package": "php-gd"},
+    "php-intl": {"name": "PHP intl", "package": "php-intl"},
+    "php-sqlite3": {"name": "PHP SQLite3", "package": "php-sqlite3"},
+    "rustfmt": {"name": "rustfmt", "package": "rustfmt"},
+    "rust-src": {"name": "Rust source", "package": "rust-src"},
+    "rust-gdb": {"name": "rust-gdb", "package": "rust-gdb"},
+    "ruby-bundler": {"name": "Bundler", "package": "ruby-bundler"},
+    "luarocks": {"name": "LuaRocks", "package": "luarocks"},
+    "r-base-dev": {"name": "R headers", "package": "r-base-dev"},
+    "cpanminus": {"name": "cpanminus", "package": "cpanminus"},
+    "ghc": {"name": "GHC", "package": "ghc"},
+    "cabal-install": {"name": "Cabal", "package": "cabal-install"},
+    "erlang": {"name": "Erlang", "package": "erlang"},
+    "elixir": {"name": "Elixir", "package": "elixir"},
+    "ocaml": {"name": "OCaml", "package": "ocaml"},
+    "racket": {"name": "Racket", "package": "racket"},
+    "zig": {"name": "Zig", "package": "zig"},
+    "nim": {"name": "Nim", "package": "nim"},
+    "crystal": {"name": "Crystal", "package": "crystal"},
 }
 
 
@@ -246,6 +291,51 @@ ScalaAptSource = _source_class("scala", "ScalaAptSource")
 LuaAptSource = _source_class("lua", "LuaAptSource")
 RAptSource = _source_class("r", "RAptSource")
 PerlAptSource = _source_class("perl", "PerlAptSource")
+Ipython3AptSource = _source_class("ipython3", "Ipython3AptSource")
+Python3TkAptSource = _source_class("python3-tk", "Python3TkAptSource")
+Pypy3AptSource = _source_class("pypy3", "Pypy3AptSource")
+Python3DocutilsAptSource = _source_class("python3-docutils", "Python3DocutilsAptSource")
+NinjaBuildAptSource = _source_class("ninja-build", "NinjaBuildAptSource")
+CcacheAptSource = _source_class("ccache", "CcacheAptSource")
+ValgrindAptSource = _source_class("valgrind", "ValgrindAptSource")
+MesonAptSource = _source_class("meson", "MesonAptSource")
+ClangFormatAptSource = _source_class("clang-format", "ClangFormatAptSource")
+ClangTidyAptSource = _source_class("clang-tidy", "ClangTidyAptSource")
+Libc6DevAptSource = _source_class("libc6-dev", "Libc6DevAptSource")
+Openjdk25AptSource = _source_class("openjdk25", "Openjdk25AptSource")
+AntAptSource = _source_class("ant", "AntAptSource")
+GroovyAptSource = _source_class("groovy", "GroovyAptSource")
+KotlinAptSource = _source_class("kotlin", "KotlinAptSource")
+DefaultJdkAptSource = _source_class("default-jdk", "DefaultJdkAptSource")
+GolangDocAptSource = _source_class("golang-doc", "GolangDocAptSource")
+GccgoAptSource = _source_class("gccgo", "GccgoAptSource")
+GolangToolsAptSource = _source_class("golang-tools", "GolangToolsAptSource")
+PhpDevAptSource = _source_class("php-dev", "PhpDevAptSource")
+PhpFpmAptSource = _source_class("php-fpm", "PhpFpmAptSource")
+PhpMysqlAptSource = _source_class("php-mysql", "PhpMysqlAptSource")
+PhpCurlAptSource = _source_class("php-curl", "PhpCurlAptSource")
+PhpXmlAptSource = _source_class("php-xml", "PhpXmlAptSource")
+PhpMbstringAptSource = _source_class("php-mbstring", "PhpMbstringAptSource")
+PhpZipAptSource = _source_class("php-zip", "PhpZipAptSource")
+PhpGdAptSource = _source_class("php-gd", "PhpGdAptSource")
+PhpIntlAptSource = _source_class("php-intl", "PhpIntlAptSource")
+PhpSqlite3AptSource = _source_class("php-sqlite3", "PhpSqlite3AptSource")
+RustfmtAptSource = _source_class("rustfmt", "RustfmtAptSource")
+RustSrcAptSource = _source_class("rust-src", "RustSrcAptSource")
+RustGdbAptSource = _source_class("rust-gdb", "RustGdbAptSource")
+RubyBundlerAptSource = _source_class("ruby-bundler", "RubyBundlerAptSource")
+LuarocksAptSource = _source_class("luarocks", "LuarocksAptSource")
+RBaseDevAptSource = _source_class("r-base-dev", "RBaseDevAptSource")
+CpanminusAptSource = _source_class("cpanminus", "CpanminusAptSource")
+GhcAptSource = _source_class("ghc", "GhcAptSource")
+CabalInstallAptSource = _source_class("cabal-install", "CabalInstallAptSource")
+ErlangAptSource = _source_class("erlang", "ErlangAptSource")
+ElixirAptSource = _source_class("elixir", "ElixirAptSource")
+OcamlAptSource = _source_class("ocaml", "OcamlAptSource")
+RacketAptSource = _source_class("racket", "RacketAptSource")
+ZigAptSource = _source_class("zig", "ZigAptSource")
+NimAptSource = _source_class("nim", "NimAptSource")
+CrystalAptSource = _source_class("crystal", "CrystalAptSource")
 
 
 if __name__ == "__main__":
