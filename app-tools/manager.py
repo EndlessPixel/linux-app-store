@@ -1,10 +1,12 @@
 import asyncio
 import importlib.util
 import json
+import os
 import platform
 import ssl
 import subprocess
 import sys
+import time
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Iterable
 
@@ -33,8 +35,15 @@ TOOL_DEFS = {
 }
 
 CATALOG_PATH = TOOL_DIR / "apps.json"
+CACHE_DIR = (
+    Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "linux-app-store"
+)
+CACHE_PATH = CACHE_DIR / "package-index.json"
+CACHE_TTL_SECONDS = 24 * 60 * 60
 _system_ca = ssl.get_default_verify_paths().openssl_cafile
 CA_BUNDLE = _system_ca if _system_ca and Path(_system_ca).is_file() else True
+_cache_lock = asyncio.Lock()
+_cache_data: dict[str, Any] | None = None
 
 
 def get_local_arch() -> str:
@@ -120,11 +129,60 @@ def _select_package(result: dict[str, Any], arch: str) -> dict[str, str] | None:
     return packages[0]
 
 
+def _cache_key(tool_id: str, arch: str, package_format: str) -> str:
+    return f"{tool_id}:{normalize_arch(arch)}:{package_format}"
+
+
+def _is_fresh(entry: Any) -> bool:
+    if not isinstance(entry, dict):
+        return False
+    try:
+        return float(entry.get("expires_at", 0)) > time.time()
+    except (TypeError, ValueError):
+        return False
+
+
+def _load_cache() -> dict[str, Any]:
+    global _cache_data
+    if _cache_data is not None:
+        return _cache_data
+
+    cache: dict[str, Any] = {"entries": {}}
+    try:
+        raw = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
+        if isinstance(raw, dict) and isinstance(raw.get("entries"), dict):
+            cache = raw
+    except (OSError, json.JSONDecodeError):
+        pass
+
+    cache["entries"] = {
+        key: entry for key, entry in cache["entries"].items() if _is_fresh(entry)
+    }
+    _cache_data = cache
+    return cache
+
+
+def _save_cache(cache: dict[str, Any]) -> None:
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    temporary_path = CACHE_PATH.with_suffix(".json.tmp")
+    temporary_path.write_text(
+        json.dumps(cache, ensure_ascii=False, indent=2),
+        encoding="utf-8",
+    )
+    os.replace(temporary_path, CACHE_PATH)
+
+
 async def fetch_package(
     tool_id: str,
     arch: str,
     package_format: str = "deb",
 ) -> tuple[dict[str, str] | None, str]:
+    key = _cache_key(tool_id, arch, package_format)
+    cache = _load_cache()
+    cached = cache["entries"].get(key)
+    if _is_fresh(cached) and isinstance(cached.get("package"), dict):
+        return cached["package"], ""
+
     try:
         source = await asyncio.to_thread(_load_source, tool_id)
         result = await asyncio.to_thread(source.get_result, arch, package_format)
@@ -134,6 +192,19 @@ async def fetch_package(
     package = _select_package(result, arch)
     if not package:
         return None, result.get("message") or "暂无可用安装包"
+
+    cached_at = time.time()
+    async with _cache_lock:
+        cache = _load_cache()
+        cache["entries"][key] = {
+            "cached_at": cached_at,
+            "expires_at": cached_at + CACHE_TTL_SECONDS,
+            "package": package,
+        }
+        try:
+            _save_cache(cache)
+        except OSError:
+            pass
     return package, ""
 
 
