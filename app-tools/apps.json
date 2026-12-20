@@ -97,5 +97,16 @@
     "source": "trae",
     "icon": "trae/icon.png",
     "color": "#00E5A0"
+  },
+  {
+    "id": "vscode",
+    "name": "Visual Studio Code",
+    "description": "轻量而强大的代码编辑器",
+    "category": "开发工具",
+    "size": "251 MB",
+    "apt_name": "code",
+    "source": "vscode",
+    "icon": "vscode/icon.png",
+    "color": "#007ACC"
   }
 ]

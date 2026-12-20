@@ -25,6 +25,7 @@ TOOL_DEFS = {
     "wechat": ("wechat/get-url.py", "WechatPackageSource"),
     "wps": ("wps/get-url.py", "WPSPackageSource"),
     "trae": ("trae/get-url.py", "TraePackageSource"),
+    "vscode": ("vscode/get-url.py", "VSCodePackageSource"),
     "vutronmusic": ("vutronmusic/get-url.py", "VutronMusicPackageSource"),
 }
 
