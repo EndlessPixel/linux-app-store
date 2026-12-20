@@ -21,6 +21,7 @@ from manager import (  # noqa: E402
     is_version_older,
     load_app_catalog,
     resolve_download_url,
+    scan_installed_commands,
     scan_installed_packages,
 )
 
@@ -444,26 +445,33 @@ def main(page: ft.Page) -> None:
         return f"pkexec apt-get {action} -y {app['apt_name']}"
 
     def install_detail(app: dict, uninstall: bool = False) -> str:
-        command = apt_command(app, uninstall=uninstall)
+        command_key = "uninstall_command" if uninstall else "install_command"
+        command = app.get(command_key) or ""
+        if command:
+            label = "卸载命令" if uninstall else "安装命令"
+            return f"{label}：\n{command}"
+        apt = apt_command(app, uninstall=uninstall)
         if uninstall:
-            return f"apt 命令：{command}"
+            return f"apt 命令：{apt}"
         url = app.get("download_url") or ""
         if url:
-            return f"deb 下载链接：{url}\n安装命令：{command}"
-        return f"apt 命令：{command}"
+            return f"deb 下载链接：{url}\n安装命令：{apt}"
+        return f"apt 命令：{apt}"
 
     def update_install_source(
         session: InstallSession,
         resolved_url: str = "",
     ) -> None:
-        if resolved_url and not session.is_uninstall:
+        if session.is_uninstall or session.app.get("install_command"):
+            install_source_text.value = install_detail(
+                session.app, uninstall=session.is_uninstall
+            )
+        elif resolved_url:
             install_source_text.value = (
                 f"deb 下载链接：{resolved_url}\n安装命令：{apt_command(session.app)}"
             )
         else:
-            install_source_text.value = install_detail(
-                session.app, uninstall=session.is_uninstall
-            )
+            install_source_text.value = install_detail(session.app)
         page.update()
 
     def close_dialog() -> None:
@@ -673,15 +681,24 @@ def main(page: ft.Page) -> None:
         await asyncio.sleep(0.35)
 
     async def real_uninstall(session: InstallSession) -> None:
-        command = ["pkexec", "apt-get", "remove", "-y", session.app["apt_name"]]
-        append_log(session, "$ " + " ".join(command))
+        command_text = session.app.get("uninstall_command") or ""
+        if command_text:
+            command = ["pkexec", "sh", "-c", command_text]
+            display = command_text
+            label = "卸载命令"
+        else:
+            command = ["pkexec", "apt-get", "remove", "-y", session.app["apt_name"]]
+            display = " ".join(command)
+            label = "apt-get remove"
+
+        append_log(session, "$ " + display)
         process = await asyncio.create_subprocess_exec(
             *command,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
         )
         if process.stdout is None:
-            raise RuntimeError("无法读取 apt-get 输出")
+            raise RuntimeError("无法读取命令输出")
 
         while True:
             raw_line = await process.stdout.readline()
@@ -691,11 +708,14 @@ def main(page: ft.Page) -> None:
 
         return_code = await process.wait()
         if return_code != 0:
-            raise RuntimeError(f"apt-get remove 失败，退出码 {return_code}")
+            raise RuntimeError(f"{label} 失败，退出码 {return_code}")
 
     async def real_download(session: InstallSession) -> None:
         if session.skip_download:
-            append_log(session, "使用系统软件源，无需单独下载 deb")
+            if session.app.get("install_command"):
+                append_log(session, "使用官方安装命令，无需单独下载 deb")
+            else:
+                append_log(session, "使用系统软件源，无需单独下载 deb")
             session.progress = 1.0
             render_steps(session)
             await asyncio.sleep(0.2)
@@ -740,19 +760,28 @@ def main(page: ft.Page) -> None:
         append_log(session, f"Prepared package: {final_path}")
 
     async def real_install(session: InstallSession) -> None:
-        if session.temp_path:
+        command_text = session.app.get("install_command") or ""
+        if command_text:
+            command = ["pkexec", "sh", "-c", command_text]
+            display = command_text
+            label = "安装命令"
+        elif session.temp_path:
             command = ["pkexec", "apt-get", "install", "-y", session.temp_path]
+            display = " ".join(command)
+            label = "apt-get install"
         else:
             command = ["pkexec", "apt-get", "install", "-y", session.app["apt_name"]]
+            display = " ".join(command)
+            label = "apt-get install"
 
-        append_log(session, "$ " + " ".join(command))
+        append_log(session, "$ " + display)
         process = await asyncio.create_subprocess_exec(
             *command,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
         )
         if process.stdout is None:
-            raise RuntimeError("无法读取 apt-get 输出")
+            raise RuntimeError("无法读取命令输出")
 
         while True:
             raw_line = await process.stdout.readline()
@@ -762,7 +791,7 @@ def main(page: ft.Page) -> None:
 
         return_code = await process.wait()
         if return_code != 0:
-            raise RuntimeError(f"apt-get install 失败，退出码 {return_code}")
+            raise RuntimeError(f"{label} 失败，退出码 {return_code}")
 
     async def run_install(session: InstallSession) -> None:
         nonlocal current_session
@@ -836,9 +865,14 @@ def main(page: ft.Page) -> None:
 
     def request_install(app: dict, button: ft.Button, update: bool = False) -> None:
         action = "更新" if update else "安装"
+        message = (
+            f"确认后将通过 pkexec 运行官方{action}命令。"
+            if app.get("install_command")
+            else f"确认后将通过 pkexec 调用 apt-get 完成{action}。"
+        )
         ask_confirm(
             f"确认{action} {app['name']}？",
-            f"确认后将通过 pkexec 调用 apt-get 完成{action}。",
+            message,
             install_detail(app),
             lambda: page.run_task(start_install, app, button, update),
         )
@@ -857,13 +891,15 @@ def main(page: ft.Page) -> None:
         if not any(existing is button for existing in session.buttons):
             session.buttons.append(button)
         register_install_button(app_id, button)
-        session.skip_download = not app.get("download_url")
+        session.skip_download = bool(app.get("install_command")) or not app.get(
+            "download_url"
+        )
         session.is_update = update
         current_session = session
         installing_names.add(app_id)
         set_install_buttons(app_id, "更新中" if update else "安装中", "#EEF2FF", ACCENT, True)
         set_uninstall_buttons(app_id, True)
-        session.log_lines = [apt_command(app)]
+        session.log_lines = [app.get("install_command") or apt_command(app)]
         log_text.value = "\n".join(session.log_lines)
         details_tile.expanded = False
         update_install_source(session)
@@ -877,9 +913,14 @@ def main(page: ft.Page) -> None:
         session.task = asyncio.create_task(run_install(session))
 
     def request_uninstall(app: dict, button: ft.Button) -> None:
+        message = (
+            "确认后将通过 pkexec 运行官方卸载命令。"
+            if app.get("uninstall_command")
+            else "确认后将通过 pkexec 调用 apt-get remove 卸载该软件。"
+        )
         ask_confirm(
             f"确认卸载 {app['name']}？",
-            "确认后将通过 pkexec 调用 apt-get remove 卸载该软件。",
+            message,
             install_detail(app, uninstall=True),
             lambda: page.run_task(start_uninstall, app, button),
         )
@@ -902,7 +943,7 @@ def main(page: ft.Page) -> None:
         installing_names.add(app_id)
         set_install_buttons(app_id, "卸载中", "#FEF2F2", "#B91C1C", True)
         set_uninstall_buttons(app_id, True)
-        session.log_lines = [apt_command(app, uninstall=True)]
+        session.log_lines = [app.get("uninstall_command") or apt_command(app, uninstall=True)]
         log_text.value = "\n".join(session.log_lines)
         details_tile.expanded = False
         update_install_source(session)
@@ -914,10 +955,12 @@ def main(page: ft.Page) -> None:
     async def refresh_installed_state() -> None:
         tool_ids = [app["source"] for app in app_items if app.get("source")]
         system_packages = await scan_installed_packages(tool_ids)
+        command_packages = await scan_installed_commands(tool_ids)
         installed_names.clear()
         installed_versions.clear()
         for app in app_items:
-            version = system_packages.get(app.get("source"))
+            source = app.get("source")
+            version = system_packages.get(source) or command_packages.get(source)
             if version:
                 installed_names.add(app["id"])
                 installed_versions[app["id"]] = version
@@ -955,9 +998,11 @@ def main(page: ft.Page) -> None:
                         "format": package.get("format") or "deb",
                         "size": package.get("size") or app["size"],
                         "download_url": package.get("download_url") or "",
-                        "source_message": "",
+                        "source_message": package.get("source_message") or "",
                     }
                 )
+                for key in ("install_command", "uninstall_command", "check_command"):
+                    app[key] = package.get(key, "")
 
             render_apps(search_field.value)
             if current_detail_app is not None:
