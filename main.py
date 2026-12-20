@@ -265,6 +265,24 @@ def main(page: ft.Page) -> None:
     confirm_action: Callable[[], None] | None = None
 
     stage_hint = ft.Text("准备安装…", size=13, color=TEXT_SECONDARY)
+    install_source_text = ft.Text(
+        value="",
+        size=11,
+        color=TEXT_PRIMARY,
+        selectable=True,
+    )
+    install_source_box = ft.Container(
+        content=ft.Column(
+            controls=[
+                ft.Text("下载链接 / apt 命令", size=11, color=TEXT_MUTED),
+                install_source_text,
+            ],
+            spacing=3,
+        ),
+        bgcolor="#F8FAFC",
+        border_radius=10,
+        padding=ft.Padding(10, 8, 10, 8),
+    )
     step_rows = [
         ft.Container(padding=ft.Padding(10, 8, 10, 8), border_radius=12)
         for _ in STEP_LABELS
@@ -304,6 +322,7 @@ def main(page: ft.Page) -> None:
             content=ft.Column(
                 controls=[
                     stage_hint,
+                    install_source_box,
                     *step_rows,
                     details_tile,
                 ],
@@ -432,6 +451,20 @@ def main(page: ft.Page) -> None:
         if url:
             return f"deb 下载链接：{url}\n安装命令：{command}"
         return f"apt 命令：{command}"
+
+    def update_install_source(
+        session: InstallSession,
+        resolved_url: str = "",
+    ) -> None:
+        if resolved_url and not session.is_uninstall:
+            install_source_text.value = (
+                f"deb 下载链接：{resolved_url}\n安装命令：{apt_command(session.app)}"
+            )
+        else:
+            install_source_text.value = install_detail(
+                session.app, uninstall=session.is_uninstall
+            )
+        page.update()
 
     def close_dialog() -> None:
         nonlocal current_session
@@ -630,6 +663,7 @@ def main(page: ft.Page) -> None:
         apt_name = session.app["apt_name"]
         version = session.app["version"]
         download_url = session.app.get("download_url") or ""
+        update_install_source(session, download_url)
         append_log(session, f"$ apt-cache policy {apt_name}")
         append_log(session, f"  Candidate: {version}")
         if download_url:
@@ -669,6 +703,7 @@ def main(page: ft.Page) -> None:
 
         raw_url = session.app["download_url"]
         url = await resolve_download_url(session.app.get("source", ""), raw_url)
+        update_install_source(session, url)
         if url != raw_url:
             append_log(session, "下载地址已签名")
 
@@ -831,6 +866,7 @@ def main(page: ft.Page) -> None:
         session.log_lines = [apt_command(app)]
         log_text.value = "\n".join(session.log_lines)
         details_tile.expanded = False
+        update_install_source(session)
         install_dialog.title.value = f"{'更新' if update else '安装'} {name}"
         install_dialog.open = True
         set_phase(
@@ -869,6 +905,7 @@ def main(page: ft.Page) -> None:
         session.log_lines = [apt_command(app, uninstall=True)]
         log_text.value = "\n".join(session.log_lines)
         details_tile.expanded = False
+        update_install_source(session)
         install_dialog.title.value = f"卸载 {name}"
         install_dialog.open = True
         set_phase(session, Phase.RESOLVING, "正在确认卸载信息…")
