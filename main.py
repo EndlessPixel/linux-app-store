@@ -1174,11 +1174,6 @@ def main(page: ft.Page) -> None:
                 ):
                     app[key] = package.get(key, "")
 
-            render_apps(search_field.value)
-            if current_detail_app is not None:
-                detail_panel.content = build_detail(current_detail_app)
-            page.update()
-
         async def load_one(app: dict, tool_id: str) -> tuple[dict, dict[str, str] | None, str]:
             try:
                 package, message = await fetch_package(
@@ -1209,7 +1204,9 @@ def main(page: ft.Page) -> None:
                 app, package, message = await finished
                 apply_result(app, package, message)
                 completed += 1
-                if show_dialog:
+                if show_dialog and (
+                    completed % 5 == 0 or completed == total
+                ):
                     set_loading_progress(completed, total)
         finally:
             if loading_dialog_shown:
@@ -1217,6 +1214,9 @@ def main(page: ft.Page) -> None:
             refreshing = False
             if refresh_button is not None:
                 refresh_button.disabled = False
+            render_apps(search_field.value)
+            if current_detail_app is not None:
+                detail_panel.content = build_detail(current_detail_app)
             page.update()
 
     async def start_cache_refresh() -> None:
