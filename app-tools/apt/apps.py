@@ -30,6 +30,30 @@ APT_APPS: dict[str, dict[str, str]] = {
     "virt-manager": {"name": "Virtual Machine Manager", "package": "virt-manager"},
     "virtualbox": {"name": "VirtualBox", "package": "virtualbox"},
     "vim": {"name": "Vim", "package": "vim"},
+    "python3": {"name": "Python 3", "package": "python3"},
+    "python3-pip": {"name": "pip for Python 3", "package": "python3-pip"},
+    "python3-venv": {"name": "Python 3 venv", "package": "python3-venv"},
+    "python3-dev": {"name": "Python 3 headers", "package": "python3-dev"},
+    "build-essential": {"name": "build-essential", "package": "build-essential"},
+    "gcc": {"name": "GCC", "package": "gcc"},
+    "gpp": {"name": "G++", "package": "g++"},
+    "cmake": {"name": "CMake", "package": "cmake"},
+    "gdb": {"name": "GDB", "package": "gdb"},
+    "clang": {"name": "Clang", "package": "clang"},
+    "openjdk17": {"name": "OpenJDK 17 JDK", "package": "openjdk-17-jdk"},
+    "openjdk21": {"name": "OpenJDK 21 JDK", "package": "openjdk-21-jdk"},
+    "maven": {"name": "Maven", "package": "maven"},
+    "gradle": {"name": "Gradle", "package": "gradle"},
+    "golang": {"name": "Go", "package": "golang-go"},
+    "php-cli": {"name": "PHP CLI", "package": "php-cli"},
+    "php": {"name": "PHP", "package": "php"},
+    "composer": {"name": "Composer", "package": "composer"},
+    "rustc": {"name": "Rust compiler", "package": "rustc"},
+    "cargo": {"name": "Cargo", "package": "cargo"},
+    "git": {"name": "Git", "package": "git"},
+    "make": {"name": "Make", "package": "make"},
+    "jq": {"name": "jq", "package": "jq"},
+    "tree": {"name": "Tree", "package": "tree"},
 }
 
 
@@ -184,6 +208,30 @@ GpartedAptSource = _source_class("gparted", "GpartedAptSource")
 VirtManagerAptSource = _source_class("virt-manager", "VirtManagerAptSource")
 VirtualBoxAptSource = _source_class("virtualbox", "VirtualBoxAptSource")
 VimAptSource = _source_class("vim", "VimAptSource")
+Python3AptSource = _source_class("python3", "Python3AptSource")
+Python3PipAptSource = _source_class("python3-pip", "Python3PipAptSource")
+Python3VenvAptSource = _source_class("python3-venv", "Python3VenvAptSource")
+Python3DevAptSource = _source_class("python3-dev", "Python3DevAptSource")
+BuildEssentialAptSource = _source_class("build-essential", "BuildEssentialAptSource")
+GccAptSource = _source_class("gcc", "GccAptSource")
+GppAptSource = _source_class("gpp", "GppAptSource")
+CmakeAptSource = _source_class("cmake", "CmakeAptSource")
+GdbAptSource = _source_class("gdb", "GdbAptSource")
+ClangAptSource = _source_class("clang", "ClangAptSource")
+Openjdk17AptSource = _source_class("openjdk17", "Openjdk17AptSource")
+Openjdk21AptSource = _source_class("openjdk21", "Openjdk21AptSource")
+MavenAptSource = _source_class("maven", "MavenAptSource")
+GradleAptSource = _source_class("gradle", "GradleAptSource")
+GolangAptSource = _source_class("golang", "GolangAptSource")
+PhpCliAptSource = _source_class("php-cli", "PhpCliAptSource")
+PhpAptSource = _source_class("php", "PhpAptSource")
+ComposerAptSource = _source_class("composer", "ComposerAptSource")
+RustcAptSource = _source_class("rustc", "RustcAptSource")
+CargoAptSource = _source_class("cargo", "CargoAptSource")
+GitAptSource = _source_class("git", "GitAptSource")
+MakeAptSource = _source_class("make", "MakeAptSource")
+JqAptSource = _source_class("jq", "JqAptSource")
+TreeAptSource = _source_class("tree", "TreeAptSource")
 
 
 if __name__ == "__main__":
