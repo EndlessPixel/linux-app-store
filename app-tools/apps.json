@@ -75,5 +75,16 @@
     "source": "vutronmusic",
     "icon": "vutronmusic/icon.png",
     "color": "#EF4444"
+  },
+  {
+    "id": "codebuddy",
+    "name": "CodeBuddy IDE",
+    "description": "WorkBuddy Code IDE，AI 编程集成开发环境",
+    "category": "开发工具",
+    "size": "242 MB",
+    "apt_name": "codebuddy-cn",
+    "source": "codebuddy",
+    "icon": "codebuddy/icon.png",
+    "color": "#4F46E5"
   }
 ]
