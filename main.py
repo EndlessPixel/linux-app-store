@@ -510,6 +510,8 @@ def main(page: ft.Page) -> None:
 
     def append_log(session: InstallSession, line: str) -> None:
         session.log_lines.append(line)
+        if current_session is not session:
+            return
         log_text.value = "\n".join(session.log_lines)
         page.update()
 
@@ -578,6 +580,8 @@ def main(page: ft.Page) -> None:
         session: InstallSession,
         resolved_url: str = "",
     ) -> None:
+        if current_session is not session:
+            return
         if session.is_uninstall or session.app.get("install_command"):
             install_source_text.value = install_detail(
                 session.app, uninstall=session.is_uninstall
@@ -770,6 +774,8 @@ def main(page: ft.Page) -> None:
         )
 
     def render_steps(session: InstallSession) -> None:
+        if current_session is not session:
+            return
         current_index = PHASE_INDEX.get(session.phase, -1)
         for index, row in enumerate(step_rows):
             row.visible = not (session.is_uninstall and index == 1)
@@ -782,6 +788,8 @@ def main(page: ft.Page) -> None:
 
     def set_phase(session: InstallSession, phase: Phase, hint: str) -> None:
         session.phase = phase
+        if current_session is not session:
+            return
         stage_hint.value = hint
         render_steps(session)
 
@@ -789,11 +797,11 @@ def main(page: ft.Page) -> None:
         nonlocal current_session
         if session.phase not in (Phase.RESOLVING, Phase.DOWNLOADING):
             return
+        current_session = None
         if session.task and not session.task.done():
             session.task.cancel()
         reset_buttons(session)
         page.pop_dialog()
-        current_session = None
         page.update()
 
     async def resolve_package(session: InstallSession) -> None:
@@ -984,8 +992,9 @@ def main(page: ft.Page) -> None:
             cleanup_temp(session)
             installing_names.discard(app_id)
             reset_buttons(session)
-            page.pop_dialog()
-            current_session = None
+            if current_session is session:
+                current_session = None
+                page.pop_dialog()
             page.update()
         except Exception as error:
             raw_error = str(error)
