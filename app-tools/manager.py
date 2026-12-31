@@ -1,4 +1,5 @@
 import asyncio
+import fcntl
 import importlib.util
 import json
 import os
@@ -6,6 +7,7 @@ import platform
 import ssl
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Iterable
@@ -277,13 +279,53 @@ def _load_cache() -> dict[str, Any]:
 
 
 def _save_cache(cache: dict[str, Any]) -> None:
+    global _cache_data
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
-    temporary_path = CACHE_PATH.with_suffix(".json.tmp")
-    temporary_path.write_text(
-        json.dumps(cache, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
-    os.replace(temporary_path, CACHE_PATH)
+    lock_path = CACHE_PATH.with_suffix(".lock")
+    with lock_path.open("a+", encoding="utf-8") as lock_file:
+        fcntl.flock(lock_file, fcntl.LOCK_EX)
+        try:
+            disk_entries: dict[str, Any] = {}
+            try:
+                raw = json.loads(CACHE_PATH.read_text(encoding="utf-8"))
+                if isinstance(raw, dict) and isinstance(raw.get("entries"), dict):
+                    disk_entries = raw["entries"]
+            except (OSError, json.JSONDecodeError):
+                pass
+
+            merged = dict(disk_entries)
+            for key, entry in cache.get("entries", {}).items():
+                existing = merged.get(key)
+                try:
+                    fresh = float(entry.get("cached_at", 0)) >= float(
+                        existing.get("cached_at", 0)
+                    ) if isinstance(existing, dict) else True
+                except (TypeError, ValueError):
+                    fresh = True
+                if fresh:
+                    merged[key] = entry
+
+            merged = {
+                key: entry
+                for key, entry in merged.items()
+                if _is_fresh(entry)
+            }
+            descriptor, temporary_path = tempfile.mkstemp(
+                prefix=".package-index-",
+                suffix=".tmp",
+                dir=CACHE_DIR,
+            )
+            with os.fdopen(descriptor, "w", encoding="utf-8") as temporary_file:
+                json.dump(
+                    {"entries": merged},
+                    temporary_file,
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            os.replace(temporary_path, CACHE_PATH)
+            _cache_data = {"entries": merged}
+        finally:
+            fcntl.flock(lock_file, fcntl.LOCK_UN)
 
 
 async def fetch_package(
